@@ -285,7 +285,7 @@ section[hidden] { display: none; }
           <g class="n todo"><rect x="630" y="190" width="116" height="56"/><text x="688" y="214" text-anchor="middle">account</text><text class="small" x="688" y="232" text-anchor="middle">Go · sổ cái</text></g>
           <g class="n todo"><rect x="630" y="262" width="116" height="56"/><text x="688" y="286" text-anchor="middle">notification</text><text class="small" x="688" y="304" text-anchor="middle">Go · WebSocket</text></g>
           <g class="n todo"><rect x="330" y="262" width="270" height="56"/><text x="465" y="286" text-anchor="middle">ArgoCD · Karpenter · ESO · LB Controller</text><text class="small" x="465" y="304" text-anchor="middle">add-ons qua GitOps</text></g>
-          <g class="n next"><rect x="330" y="330" width="416" height="50"/><text x="538" y="352" text-anchor="middle">EKS · 1 node t4g.medium + Graviton Spot</text><text class="small" x="538" y="369" text-anchor="middle">bật khi làm, tắt lúc 01:00</text></g>
+          <g class="n done"><rect x="330" y="330" width="416" height="50"/><text x="538" y="352" text-anchor="middle">EKS · 1 node t4g.medium + Graviton Spot</text><text class="small" x="538" y="369" text-anchor="middle">bật khi làm, tắt lúc 01:00</text></g>
 
           <g class="n done"><rect x="430" y="444" width="210" height="76"/><text x="535" y="474" text-anchor="middle">Aurora PostgreSQL</text><text class="small" x="535" y="492" text-anchor="middle">Serverless v2 · 0–2 ACU</text><text class="small" x="535" y="508" text-anchor="middle">DB riêng mỗi service</text></g>
 
@@ -335,7 +335,7 @@ section[hidden] { display: none; }
           <h3>Ephemeral · <code>up</code> / <code>down</code></h3>
           <ul>
             <li><i class="dot done"></i><span><code>nat</code> — fck-nat t4g.nano (PR #10)</span></li>
-            <li><i class="dot next"></i><span><code>eks</code> — cụm + node hệ thống</span></li>
+            <li><i class="dot done"></i><span><code>eks</code> — cụm 1.37 + node hệ thống (đã thử, chờ PR)</span></li>
             <li><i class="dot todo"></i><span><code>addons-iam</code> — Pod Identity</span></li>
             <li><i class="dot todo"></i><span><code>argocd-bootstrap</code></span></li>
           </ul>
@@ -366,6 +366,30 @@ section[hidden] { display: none; }
       <p class="note">Mỗi việc mới sẽ có một bản xem trước như dưới đây. Bạn duyệt (hoặc sửa) trước, mình mới làm.</p>
       <div class="previews">
         <article class="preview">
+          <p class="tag">Hướng A · Chặng 3 · Đã xong</p>
+          <h2><code>eks</code> — cụm Kubernetes và node hệ thống <span class="chip">xong · ADR 0003 · PR chưa mở</span></h2>
+          <p>Stack ephemeral thứ hai. Có cụm thì mới kiểm được NAT thật (node phải ra Internet để kéo image) và mới chạy <code>account</code> được. <strong>Tính tiền theo giờ</strong>, luôn <code>down</code> sau khi thử.</p>
+          <div class="tbl"><table>
+            <tr><th>Thành phần</th><th>Chi tiết</th></tr>
+            <tr><td>Cụm <code>minibank-dev</code></td><td>Kubernetes <strong>1.37</strong> (bản mới nhất trong standard support, đến 12/2027), endpoint API public, ENI đặt ở 2 subnet private</td></tr>
+            <tr><td>Quyền vào cụm</td><td>Access entries (không dùng <code>aws-auth</code>): người chạy <code>apply</code> (role SSO AdministratorAccess) là cluster admin. Role CI thêm sau</td></tr>
+            <tr><td>4 add-on do EKS quản</td><td>VPC CNI (bật prefix delegation), CoreDNS, kube-proxy, Pod Identity Agent</td></tr>
+            <tr><td>Node group <code>system</code></td><td>1 × <code>t4g.medium</code> On-Demand, AL2023 arm64, subnet private, gắn SG <code>minibank-dev-db-clients</code> để vào được Aurora</td></tr>
+            <tr><td>IAM + SG</td><td>Role cho cluster và node, SG cluster và node (module tự tạo, tất cả ephemeral)</td></tr>
+          </table></div>
+          <dl class="kv">
+            <dt>Cách viết</dt><dd>Module <code>terraform-aws-modules/eks/aws</code> 21.30.2 (phát hành 17/11, đủ 2 tuần). Resource thuần cần ~30 khối riêng cho IAM, SG, access entry, add-on, launch template</dd>
+            <dt>Cố ý không có</dt><dd>KMS key riêng (module mặc định tạo; xoá/tạo lại mỗi lần <code>up</code> sẽ vướng alias và phí $1/tháng, etcd vẫn mã hoá bằng khoá AWS) · log control plane (tắt cho rẻ, bật lại khi làm observability) · OIDC provider/IRSA (dùng Pod Identity) · EBS CSI · Karpenter (để sau)</dd>
+            <dt>Kết quả</dt><dd><code>36 to add, 0 to change, 0 to destroy</code>; plan lại <code>No changes</code>. Đã apply thử, pod <code>nat-test</code> lấy đúng EIP của NAT, rồi destroy sạch (≈ $0.7 cho ~4.5 giờ)</dd>
+            <dt>Tiền</dt><dd>$0.10 control plane + $0.0424 node + $0.0103 NAT ≈ <strong>$0.153/giờ</strong>. Buổi thử 3 giờ ≈ $0.46. Quên <code>down</code> cả ngày ≈ $3.7, cả tuần ≈ $26</dd>
+            <dt>Thứ tự</dt><dd><code>up</code>: nat → eks (node cần NAT để kéo image và gọi API). <code>down</code>: eks → nat. Apply/destroy tay cho tới khi có workflow</dd>
+            <dt>Kiểm tra</dt><dd><code>kubectl get nodes</code>: 1 node Ready, arm64, v1.37 · <code>kubectl get pods -A</code>: tất cả Running · pod thử <code>wget checkip.amazonaws.com</code> trả đúng EIP của NAT (lần đầu NAT được chứng minh bằng traffic thật)</dd>
+            <dt>Chia PR</dt><dd>PR infra <code>eks</code> (stack + CI matrix) · PR minibank: ADR 0003 (endpoint public, 1 node không HA, phiên bản 1.37, vì sao không KMS riêng)</dd>
+            <dt>Rủi ro</dt><dd>1.37 còn mới: nếu một add-on chưa hỗ trợ thì lùi về 1.36 (standard support đến 08/2027)</dd>
+            <dt>SAA</dt><dd>Domain 1: access entries, SG node/cluster, mã hoá etcd · Domain 2: control plane multi-AZ do AWS quản, node đơn là điểm yếu có chủ ý · Domain 3: ARM/Graviton, prefix delegation · Domain 4: giá theo giờ, standard vs extended support</dd>
+          </dl>
+        </article>
+        <article class="preview">
           <p class="tag">Hướng A · Chặng 2 · Đã xong</p>
           <h2><code>nat</code> — đường ra Internet cho subnet private <span class="chip">xong · PR infra #10 · ADR 0002</span></h2>
           <p>Node EKS ở subnet private cần ra Internet (kéo image ngoài ECR, gọi Cognito/STS, Grafana Cloud). Stack ephemeral đầu tiên: bật bằng <code>up</code>, xoá bằng <code>down</code>, <strong>tính tiền theo giờ</strong>.</p>
@@ -387,7 +411,7 @@ section[hidden] { display: none; }
         </article>
         <article class="preview">
           <p class="tag">Hướng A · Lên compute</p>
-          <h2>3 chặng: Aurora → NAT → EKS <span class="chip">2/3 xong · Aurora PR #7, NAT PR #10</span></h2>
+          <h2>3 chặng: Aurora → NAT → EKS <span class="chip">3/3 xong · Aurora PR #7, NAT PR #10, EKS chờ PR</span></h2>
           <p>Mục tiêu: pod <code>account</code> chạy trên EKS, nói chuyện với Aurora, nhận token Cognito thật. Từ chặng 2, có tài nguyên tính tiền theo giờ, nên luôn có <code>down</code> ngay sau khi thử.</p>
           <div class="tbl"><table>
             <tr><th>Chặng</th><th>Làm gì</th><th>Tiền</th></tr>
