@@ -217,7 +217,7 @@ section[hidden] { display: none; }
   <header>
     <p class="eyebrow">Đồ án minibank · bản xem trước</p>
     <h1>Prototype: app và hạ tầng sẽ trông như thế nào</h1>
-    <p class="muted">Bản mô phỏng để bạn xem trước. App chạy giả lập trong trình duyệt (không gọi API thật). Hạ tầng tô màu theo trạng thái ngày 20/11/2026.</p>
+    <p class="muted">Bản mô phỏng để bạn xem trước. App chạy giả lập trong trình duyệt (không gọi API thật). Hạ tầng tô màu theo trạng thái ngày 07/12/2026.</p>
   </header>
 
   <nav class="tabs" role="tablist">
@@ -277,7 +277,7 @@ section[hidden] { display: none; }
           <text class="zone-label" x="322" y="422">DB SUBNETS · chỉ route local</text>
 
           <g class="n todo"><rect x="330" y="74" width="120" height="60"/><text x="390" y="100" text-anchor="middle">NLB</text><text class="small" x="390" y="118" text-anchor="middle">origin.</text></g>
-          <g class="n next"><rect x="480" y="74" width="120" height="60"/><text x="540" y="100" text-anchor="middle">NAT fck-nat</text><text class="small" x="540" y="118" text-anchor="middle">ephemeral</text></g>
+          <g class="n done"><rect x="480" y="74" width="120" height="60"/><text x="540" y="100" text-anchor="middle">NAT fck-nat</text><text class="small" x="540" y="118" text-anchor="middle">ephemeral</text></g>
           <g class="n done"><rect x="630" y="74" width="116" height="60"/><text x="688" y="100" text-anchor="middle">IGW</text><text class="small" x="688" y="118" text-anchor="middle">+ S3 endpoint</text></g>
 
           <g class="n todo"><rect x="330" y="190" width="120" height="56"/><text x="390" y="214" text-anchor="middle">Envoy Gateway</text><text class="small" x="390" y="232" text-anchor="middle">JWT, rate limit</text></g>
@@ -287,7 +287,7 @@ section[hidden] { display: none; }
           <g class="n todo"><rect x="330" y="262" width="270" height="56"/><text x="465" y="286" text-anchor="middle">ArgoCD · Karpenter · ESO · LB Controller</text><text class="small" x="465" y="304" text-anchor="middle">add-ons qua GitOps</text></g>
           <g class="n next"><rect x="330" y="330" width="416" height="50"/><text x="538" y="352" text-anchor="middle">EKS · 1 node t4g.medium + Graviton Spot</text><text class="small" x="538" y="369" text-anchor="middle">bật khi làm, tắt lúc 01:00</text></g>
 
-          <g class="n next"><rect x="430" y="444" width="210" height="76"/><text x="535" y="474" text-anchor="middle">Aurora PostgreSQL</text><text class="small" x="535" y="492" text-anchor="middle">Serverless v2 · 0–2 ACU</text><text class="small" x="535" y="508" text-anchor="middle">DB riêng mỗi service</text></g>
+          <g class="n done"><rect x="430" y="444" width="210" height="76"/><text x="535" y="474" text-anchor="middle">Aurora PostgreSQL</text><text class="small" x="535" y="492" text-anchor="middle">Serverless v2 · 0–2 ACU</text><text class="small" x="535" y="508" text-anchor="middle">DB riêng mỗi service</text></g>
 
           <!-- regional services -->
           <rect class="zone" x="790" y="10" width="180" height="540" rx="12"/>
@@ -325,7 +325,8 @@ section[hidden] { display: none; }
             <li><i class="dot done"></i><span><code>registry</code> — ECR</span></li>
             <li><i class="dot done"></i><span><code>messaging</code> — SNS/SQS</span></li>
             <li><i class="dot done"></i><span><code>identity</code> — Cognito</span></li>
-            <li><i class="dot next"></i><span><code>data</code> — Aurora (KMS sau)</span></li>
+            <li><i class="dot done"></i><span><code>data</code> — Aurora + SG db-clients (PR #7)</span></li>
+            <li><i class="dot todo"></i><span><code>data</code> — KMS + Secrets cho <code>security</code></span></li>
             <li><i class="dot todo"></i><span><code>edge</code> — ACM, S3, CloudFront</span></li>
             <li><i class="dot todo"></i><span>IAM role cho workload, CI role</span></li>
           </ul>
@@ -333,7 +334,7 @@ section[hidden] { display: none; }
         <div class="stack-group">
           <h3>Ephemeral · <code>up</code> / <code>down</code></h3>
           <ul>
-            <li><i class="dot next"></i><span><code>nat</code> — fck-nat t4g.nano</span></li>
+            <li><i class="dot done"></i><span><code>nat</code> — fck-nat t4g.nano (PR #10)</span></li>
             <li><i class="dot next"></i><span><code>eks</code> — cụm + node hệ thống</span></li>
             <li><i class="dot todo"></i><span><code>addons-iam</code> — Pod Identity</span></li>
             <li><i class="dot todo"></i><span><code>argocd-bootstrap</code></span></li>
@@ -347,7 +348,8 @@ section[hidden] { display: none; }
             <li><i class="dot done"></i><span><code>account</code> PR 3 — mở tài khoản, ghi sổ</span></li>
             <li><i class="dot done"></i><span><code>account</code> PR 4 — chuyển tiền</span></li>
             <li><i class="dot done"></i><span><code>account</code> PR 5 — tra người nhận, lịch sử</span></li>
-            <li><i class="dot next"></i><span><code>account</code> PR 6 — thanh toán merchant</span></li>
+            <li><i class="dot done"></i><span><code>account</code> sẵn sàng cho AWS — IAM DB auth, chờ Aurora thức, tên từ userInfo (PR #6)</span></li>
+            <li><i class="dot todo"></i><span><code>account</code> — thanh toán merchant (hoãn tới khi chạy trên cụm)</span></li>
             <li><i class="dot todo"></i><span><code>security</code> — PIN, token</span></li>
             <li><i class="dot todo"></i><span><code>notification</code> — WebSocket</span></li>
             <li><i class="dot todo"></i><span><code>frontend</code> — React</span></li>
@@ -364,12 +366,32 @@ section[hidden] { display: none; }
       <p class="note">Mỗi việc mới sẽ có một bản xem trước như dưới đây. Bạn duyệt (hoặc sửa) trước, mình mới làm.</p>
       <div class="previews">
         <article class="preview">
+          <p class="tag">Hướng A · Chặng 2 · Đã xong</p>
+          <h2><code>nat</code> — đường ra Internet cho subnet private <span class="chip">xong · PR infra #10 · ADR 0002</span></h2>
+          <p>Node EKS ở subnet private cần ra Internet (kéo image ngoài ECR, gọi Cognito/STS, Grafana Cloud). Stack ephemeral đầu tiên: bật bằng <code>up</code>, xoá bằng <code>down</code>, <strong>tính tiền theo giờ</strong>.</p>
+          <div class="tbl"><table>
+            <tr><th>Tài nguyên</th><th>Chi tiết</th></tr>
+            <tr><td>EC2 fck-nat <code>t4g.nano</code></td><td>AMI fck-nat (ARM), subnet public <code>ap-southeast-1a</code>, tắt source/dest check, IMDSv2, tên <code>minibank-dev-nat</code></td></tr>
+            <tr><td>Elastic IP</td><td>1 IP công khai gắn vào instance (IP đi ra cố định khi đang chạy)</td></tr>
+            <tr><td>Security group <code>minibank-dev-nat</code></td><td>Vào: mọi cổng từ <code>10.0.0.0/16</code>. Ra: all. Không mở SSH (vào bằng SSM nếu cần)</td></tr>
+            <tr><td>Route <code>0.0.0.0/0</code></td><td>Thêm vào route table private (output <code>private_route_table_id</code> của <code>network</code>) → ENI của NAT. Route table DB không đụng tới</td></tr>
+          </table></div>
+          <dl class="kv">
+            <dt>Kết quả</dt><dd>Resource thuần (không dùng module), <code>6 to add, 0 to change, 0 to destroy</code>. Đã apply thử: route <code>0.0.0.0/0</code> <code>active</code>, rồi <code>destroy</code> 6 resource; kiểm lại 0 instance, 0 EIP</dd>
+            <dt>Tiền</dt><dd>≈ $0.005/giờ instance + ≈ $0.005/giờ IPv4 = ≈ $0.01/giờ. Quên <code>down</code> cả tháng ≈ $7. Chưa có NAT Gateway nào</dd>
+            <dt>Chia PR</dt><dd>PR infra <code>nat</code> (stack + CI matrix) · PR minibank: ADR 0002 NAT instance vs NAT Gateway (số liệu giá Singapore, kiểm lại bằng Pricing Calculator)</dd>
+            <dt>Đánh đổi</dt><dd>1 AZ, 1 instance: nếu AZ-a hỏng thì private subnet cả 2 AZ mất đường ra. Chấp nhận ở dev (spec §5, <strong>[user]</strong>); NAT Gateway thì ≈ $0.06/giờ + phí theo GB</dd>
+            <dt>Kiểm tra</dt><dd>Instance trong subnet private (qua SSM) chạy <code>curl ifconfig.me</code> trả đúng EIP của NAT. Sau <code>down</code>: 0 EC2, 0 EIP, route biến mất</dd>
+            <dt>SAA</dt><dd>Domain 4: NAT instance vs NAT Gateway (chi phí, HA, băng thông); Domain 1: SG stateful, source/dest check; Domain 3: S3 gateway endpoint tránh phí NAT</dd>
+          </dl>
+        </article>
+        <article class="preview">
           <p class="tag">Hướng A · Lên compute</p>
-          <h2>3 chặng: Aurora → NAT → EKS</h2>
+          <h2>3 chặng: Aurora → NAT → EKS <span class="chip">2/3 xong · Aurora PR #7, NAT PR #10</span></h2>
           <p>Mục tiêu: pod <code>account</code> chạy trên EKS, nói chuyện với Aurora, nhận token Cognito thật. Từ chặng 2, có tài nguyên tính tiền theo giờ, nên luôn có <code>down</code> ngay sau khi thử.</p>
           <div class="tbl"><table>
             <tr><th>Chặng</th><th>Làm gì</th><th>Tiền</th></tr>
-            <tr><td>1. <code>data</code> (persistent)</td><td>Aurora PostgreSQL Serverless v2, min 0 ACU, max 2 ACU, IAM database auth, mật khẩu master do RDS quản trong Secrets Manager, chỉ ở subnet DB. Lab: tạo bằng console, xem tự dừng về 0 ACU, xoá</td><td>Khi ngủ: chỉ lưu trữ ≈ $1/tháng. Khi thức: ≈ $0.08–0.35/giờ</td></tr>
+            <tr><td>1. <code>data</code> (persistent)</td><td>SG <code>minibank-dev-aurora</code> + <code>minibank-dev-db-clients</code>, cluster <code>minibank-dev-aurora</code> (16.15, 0–2 ACU, IAM auth, secret do RDS quản, deletion protection). Lab bản thật: chạy <code>account</code> qua jump host SSM bằng IAM auth + token Cognito thật, rồi cleanup → Terraform</td><td>Khi ngủ: chỉ lưu trữ ≈ $1/tháng. Khi thức: ≈ $0.08–0.35/giờ</td></tr>
             <tr><td>2. <code>nat</code> (ephemeral)</td><td>fck-nat <code>t4g.nano</code> ở subnet public + route <code>0.0.0.0/0</code> vào route table private</td><td>≈ $0.005/giờ + IPv4 $0.005/giờ</td></tr>
             <tr><td>3. <code>eks</code> (ephemeral)</td><td>Cụm EKS bản standard support mới nhất, access entries, add-on VPC CNI (prefix delegation), CoreDNS, kube-proxy, Pod Identity Agent, 1 node <code>t4g.medium</code>. Lab: tạo cụm bằng console, <code>kubectl get nodes</code>, xoá</td><td>≈ $0.10 + $0.04 = $0.14/giờ</td></tr>
           </table></div>
@@ -381,7 +403,7 @@ section[hidden] { display: none; }
         </article>
         <article class="preview">
           <p class="tag">Hướng B · App lên AWS</p>
-          <h2><code>account</code> sẵn sàng chạy trên EKS</h2>
+          <h2><code>account</code> sẵn sàng chạy trên EKS <span class="chip">3/4 xong · PR #6</span></h2>
           <p>Những thay đổi code để <code>account</code> chạy được với Aurora và Cognito thật, không có mật khẩu nào trong cấu hình.</p>
           <div class="tbl"><table>
             <tr><th>Thay đổi</th><th>Vì sao</th></tr>
