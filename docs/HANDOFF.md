@@ -3,7 +3,7 @@
 Where the project is and what to do next. Update this file at the end of each work session.
 Public repo: no secrets here.
 
-_Last updated: 2026-12-07_
+_Last updated: 2026-12-10_
 
 ## Status
 
@@ -15,11 +15,14 @@ _Last updated: 2026-12-07_
 | Persistent — `identity` (Cognito) | **Done** (PR infra #6) — lab done by hand, then Terraform |
 | Persistent — `data` (Aurora) | **Done** (PR infra #7) — KMS/Secrets for `security` not yet |
 | Ephemeral — `nat` | **Done** (PR infra #10, ADR 0002) — applied once by hand, route `active`, destroyed |
-| Ephemeral — `eks` | **Done, PR not opened yet** — stack written and applied once by hand (36 resources, `No changes` on re-plan), destroyed; ADR 0003. Commit + PR from branch `eks` still to do |
+| Ephemeral — `eks` | **Done** (PR infra #11, ADR 0003) |
+| `account` on EKS | **Done 2026-12-10** — real Cognito token → pod → Pod Identity → Aurora (IAM auth): account opened with 10,000,000 gift. Persistent `iam` stack (PR infra #12), manifests (gitops PR #1) |
+| GitOps — ArgoCD | **Done 2026-12-10** — `ephemeral/argocd-bootstrap` (GitHub App, root app); `root` and `account` `Synced`/`Healthy`, selfHeal tested. ADR 0004 |
 | App — `account` | **Done** PR 1–6: skeleton, ledger, opening, transfers, lookup + history, AWS-ready (IAM DB auth, Aurora wake-up, userInfo) |
 | App — merchant payments, `security`, `notification`, `frontend` | Not started (payments postponed until `account` runs on the cluster) |
 
-**Running cost:** nothing billed per hour (checked 2026-12-07 after the `eks` test: 0 EKS, 0 EC2, 0 EIP, no `0.0.0.0/0` route, no leftover SG/ENI except Aurora's). The test ran ~4.5 h for roughly $0.7.
+**Running cost:** nothing billed per hour (checked 2026-12-10 11:17 after `down`: 0 EKS, 0 EC2, 0 EIP, no `0.0.0.0/0` route).
+`up` = apply `nat` → `eks` → `argocd-bootstrap`; ArgoCD then deploys `account` by itself (DB user and image `0.1.0` stay).
 Always-on: hosted zone ~$0.50/month, Aurora storage + its RDS-managed secret (~$1.5/month,
 compute sleeps at 0 ACU), ECR, SNS/SQS and Cognito within free tiers.
 
@@ -67,6 +70,7 @@ workload/dev/persistent/registry     ECR repos + lifecycle (plain resources)
 workload/dev/persistent/messaging    SNS → SQS + DLQ, queue policy Service sns + SourceArn
 workload/dev/persistent/identity     Cognito pool (Essentials), web + e2e-test clients, Managed Login v2
 workload/dev/persistent/data         Aurora Serverless v2, SG aurora + SG db-clients (badge)
+workload/dev/ephemeral/argocd-bootstrap  ArgoCD 3.6.3 (chart 10.20.0), repo credential (write-only), root app
 workload/dev/ephemeral/nat           fck-nat t4g.nano + EIP + SG + 0.0.0.0/0 route (plain resources, apply/destroy by hand)
 workload/dev/ephemeral/eks           EKS 1.37 (module 21.30.2), 4 add-ons, 1 × t4g.medium node `system` in 1a with SG db-clients (not merged yet)
 .github/workflows/terraform-pr.yml   fmt + plan on PR, one job per stack (matrix)
@@ -136,18 +140,27 @@ Libraries: pgx v5.12.0, goose v3.29.0, golang-jwt v5.3.1, keyfunc v3.9.1, AWS SD
   **and** `encryption_config = null` together. `terraform plan` hides the `db-clients` SG on the node
   (`known after apply`); check it with `aws ec2 describe-instances` after apply — it was attached.
   Extended support is $0.50/h vs $0.10/h, so never pin an old version.
+- **GitHub App secret** `minibank/dev/argocd-github-app` is created by hand (persistent, ~$0.40/month);
+  fix a wrong value with `put-secret-value`.
 - **Run terraform inside the stack folder:** from the repo root it says `No configuration files`.
+- **`admin-initiate-auth` tokens cannot call `userInfo`** (401: no `openid` scope), so opening an
+  account fails with `customer name`. Use a code-flow token from the `web` client. E2E scripts need
+  another way to open accounts.
+- **DB bootstrap is per Aurora cluster, not per `up`:** the `account` DB user survives `down`.
+- **Pasting a block with `read` in it:** `read` swallows the next line as the password. Run it alone.
+- **Running `account` keeps Aurora awake** (readiness pings): scale to 0 when idle.
+- **ArgoCD order:** `PreSync` runs before the ConfigMap exists, so the migrate Job is a `Sync` hook with
+  sync waves. ArgoCD's selfHeal also undoes `kubectl scale`, so Aurora cannot be put to sleep that way.
+- **`down` order:** `argocd-bootstrap` → `eks` → `nat`.
+- **Check `git status` before pushing:** untracked `kustomization.yaml` files were left out once.
 - **SG as a badge:** Aurora allows 5432 from SG `db-clients`; ephemeral nodes attach the badge,
   so persistent never references ephemeral security groups. SGs are stateful; NACLs are not.
 
 ## Next steps
 
-1. **Housekeeping:** commit + PR for `eks` (branch `eks` in `minibank-infra`, `gh auth switch --user ducnghiaaa`
-   first); commit ADR 0003 and the prototype in `minibank`; merge docs PR #7.
-2. **Track B — `account` on EKS:** Kubernetes manifests (Deployment, Service, migrate Job), IAM role
-   for the pod via Pod Identity (`rds-db:connect` on `cluster_resource_id`/`account`), DB bootstrap
-   (create user `account` with `rds_iam` using the master secret). Needs ECR image push first (repos are empty).
-   Needs a preview before starting.
+1. **Housekeeping:** PR for branch `argocd-bootstrap` (`minibank-infra`); commit ADR 0004, handoff and prototype.
+2. **Next (preview first):** app CI (build + push image, bump tag in gitops), then `up`/`down` workflows,
+   GitOps Bridge (AWS values are still typed by hand in the dev overlay, spec §9.2).
 3. **Open decision:** guardrail layer 6 — an SCP denying deletes of Aurora / Cognito / hosted zone /
    KMS / state bucket to everyone except role `tf-apply`.
 
