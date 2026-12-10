@@ -18,11 +18,12 @@ _Last updated: 2026-12-10_
 | Ephemeral — `eks` | **Done** (PR infra #11, ADR 0003) |
 | `account` on EKS | **Done 2026-12-10** — real Cognito token → pod → Pod Identity → Aurora (IAM auth): account opened with 10,000,000 gift. Persistent `iam` stack (PR infra #12), manifests (gitops PR #1) |
 | GitOps — ArgoCD | **Done 2026-12-10** — `ephemeral/argocd-bootstrap` (GitHub App, root app); `root` and `account` `Synced`/`Healthy`, selfHeal tested. ADR 0004 |
+| App CI | **Done 2026-12-10** — PR: lint, tests with Postgres, build, Trivy; `main`: scan, push multi-arch image tagged with the SHA, `minibank-ci[bot]` bumps `newTag` in gitops. Role `app-ci` (infra PR #14), ADR 0005. New image **not yet deployed on a cluster** |
 | App — `account` | **Done** PR 1–6: skeleton, ledger, opening, transfers, lookup + history, AWS-ready (IAM DB auth, Aurora wake-up, userInfo) |
 | App — merchant payments, `security`, `notification`, `frontend` | Not started (payments postponed until `account` runs on the cluster) |
 
 **Running cost:** nothing billed per hour (checked 2026-12-10 11:17 after `down`: 0 EKS, 0 EC2, 0 EIP, no `0.0.0.0/0` route).
-`up` = apply `nat` → `eks` → `argocd-bootstrap`; ArgoCD then deploys `account` by itself (DB user and image `0.1.0` stay).
+`up` = apply `nat` → `eks` → `argocd-bootstrap`; ArgoCD then deploys `account` by itself (the DB user and the ECR images stay).
 Always-on: hosted zone ~$0.50/month, Aurora storage + its RDS-managed secret (~$1.5/month,
 compute sleeps at 0 ACU), ECR, SNS/SQS and Cognito within free tiers.
 
@@ -39,7 +40,7 @@ after every finished task.**
 |---|---|---|
 | [`minibank`](https://github.com/ducnghiaaa/minibank) | public | App code, specs, ADRs, prototype, this file, `CLAUDE.md`, skills |
 | [`minibank-infra`](https://github.com/ducnghiaaa/minibank-infra) | public | Terraform, own `CLAUDE.md` |
-| [`minibank-gitops`](https://github.com/ducnghiaaa/minibank-gitops) | private | Kubernetes manifests (empty) |
+| [`minibank-gitops`](https://github.com/ducnghiaaa/minibank-gitops) | private | Kubernetes manifests; CI of `minibank` bumps the image tag |
 
 ## Key facts
 
@@ -63,7 +64,7 @@ after every finished task.**
 ```
 bootstrap/{management,workload}      S3 state buckets
 management/organization              budget, Workloads OU, guardrail SCP
-workload/dev/persistent/ci-oidc      GitHub OIDC provider, tf-plan, tf-apply
+workload/dev/persistent/ci-oidc      GitHub OIDC provider, tf-plan, tf-apply, app-ci
 workload/dev/persistent/dns          hosted zone (imported)
 workload/dev/persistent/network      VPC module 6.7.3, S3 gateway endpoint
 workload/dev/persistent/registry     ECR repos + lifecycle (plain resources)
@@ -72,7 +73,7 @@ workload/dev/persistent/identity     Cognito pool (Essentials), web + e2e-test c
 workload/dev/persistent/data         Aurora Serverless v2, SG aurora + SG db-clients (badge)
 workload/dev/ephemeral/argocd-bootstrap  ArgoCD 3.6.3 (chart 10.20.0), repo credential (write-only), root app
 workload/dev/ephemeral/nat           fck-nat t4g.nano + EIP + SG + 0.0.0.0/0 route (plain resources, apply/destroy by hand)
-workload/dev/ephemeral/eks           EKS 1.37 (module 21.30.2), 4 add-ons, 1 × t4g.medium node `system` in 1a with SG db-clients (not merged yet)
+workload/dev/ephemeral/eks           EKS 1.37 (module 21.30.2), 4 add-ons, 1 × t4g.medium node `system` in 1a with SG db-clients
 .github/workflows/terraform-pr.yml   fmt + plan on PR, one job per stack (matrix)
 ```
 
@@ -142,6 +143,10 @@ Libraries: pgx v5.12.0, goose v3.29.0, golang-jwt v5.3.1, keyfunc v3.9.1, AWS SD
   Extended support is $0.50/h vs $0.10/h, so never pin an old version.
 - **GitHub App secret** `minibank/dev/argocd-github-app` is created by hand (persistent, ~$0.40/month);
   fix a wrong value with `put-secret-value`.
+- **CI release facts:** GitHub environment `release` (branch `main` only) holds `CI_APP_ID` and
+  `CI_APP_PRIVATE_KEY` (app `minibank-ci`). Publishes only when `services/account`, `internal`,
+  `go.mod`, `go.sum` or `ci.yml` change; by hand: `gh workflow run ci`. Database tests skip silently
+  without `TEST_DATABASE_URL`.
 - **Run terraform inside the stack folder:** from the repo root it says `No configuration files`.
 - **`admin-initiate-auth` tokens cannot call `userInfo`** (401: no `openid` scope), so opening an
   account fails with `customer name`. Use a code-flow token from the `web` client. E2E scripts need
@@ -158,19 +163,19 @@ Libraries: pgx v5.12.0, goose v3.29.0, golang-jwt v5.3.1, keyfunc v3.9.1, AWS SD
 
 ## Next steps
 
-1. **Housekeeping:** PR for branch `argocd-bootstrap` (`minibank-infra`); commit ADR 0004, handoff and prototype.
-2. **Next (preview first):** app CI (build + push image, bump tag in gitops), then `up`/`down` workflows,
-   GitOps Bridge (AWS values are still typed by hand in the dev overlay, spec §9.2).
+1. **On the next `up`:** check ArgoCD deploys the CI-built image (migrate Job + `account` Healthy).
+2. **Next (preview first):** `up`/`down` workflows, then GitOps Bridge (AWS values are still typed by
+   hand in the dev overlay, spec §9.2).
 3. **Open decision:** guardrail layer 6 — an SCP denying deletes of Aurora / Cognito / hosted zone /
    KMS / state bucket to everyone except role `tf-apply`.
 
 ## Roadmap — left for phase 1 (~end of 12/2026)
 
 **Persistent infra:** `data` part 2 (KMS, Secrets for `security`) · `edge` (ACM, S3 SPA,
-CloudFront) · workload IAM roles · CI roles `lifecycle`, `app-ci`.
+CloudFront) · workload IAM roles · CI role `lifecycle`.
 **Ephemeral infra:** `addons-iam` · `argocd-bootstrap` · `up`/`down` workflows.
 **GitOps:** add-ons, service manifests, DB bootstrap Job.
-**App:** merchant payments · `security` · `notification` · `frontend` · app CI.
+**App:** merchant payments · `security` · `notification` · `frontend` (+ SPA publish in CI).
 **Infra CI / lifecycle:** tflint, trivy, Infracost, apply on merge, drift, `up`/`down`, auto-off at 01:00, Cost Anomaly Detection.
 **Observability:** Grafana Cloud + 4 alerts.
 

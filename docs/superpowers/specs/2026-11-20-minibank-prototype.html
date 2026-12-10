@@ -296,7 +296,7 @@ section[hidden] { display: none; }
           <g class="n todo"><rect x="805" y="122" width="150" height="56"/><text x="880" y="146" text-anchor="middle">KMS</text><text class="small" x="880" y="164" text-anchor="middle">khoá ký + pepper</text></g>
           <g class="n done"><rect x="805" y="194" width="150" height="56"/><text x="880" y="218" text-anchor="middle">SNS → SQS</text><text class="small" x="880" y="236" text-anchor="middle">transactions + DLQ</text></g>
           <g class="n todo"><rect x="805" y="266" width="150" height="56"/><text x="880" y="290" text-anchor="middle">Secrets Manager</text><text class="small" x="880" y="308" text-anchor="middle">qua External Secrets</text></g>
-          <g class="n done"><rect x="805" y="338" width="150" height="56"/><text x="880" y="362" text-anchor="middle">CI OIDC roles</text><text class="small" x="880" y="380" text-anchor="middle">tf-plan, tf-apply</text></g>
+          <g class="n done"><rect x="805" y="338" width="150" height="56"/><text x="880" y="362" text-anchor="middle">CI OIDC roles</text><text class="small" x="880" y="380" text-anchor="middle">tf-plan, apply, app-ci</text></g>
           <g class="n todo"><rect x="805" y="410" width="150" height="56"/><text x="880" y="434" text-anchor="middle">Grafana Cloud</text><text class="small" x="880" y="452" text-anchor="middle">metric, log, alert</text></g>
           <g class="n done"><rect x="805" y="482" width="150" height="56"/><text x="880" y="506" text-anchor="middle">Org · Budget · SCP</text><text class="small" x="880" y="524" text-anchor="middle">$40/tháng</text></g>
 
@@ -354,7 +354,9 @@ section[hidden] { display: none; }
             <li><i class="dot todo"></i><span><code>security</code> — PIN, token</span></li>
             <li><i class="dot todo"></i><span><code>notification</code> — WebSocket</span></li>
             <li><i class="dot todo"></i><span><code>frontend</code> — React</span></li>
-            <li><i class="dot todo"></i><span>CI app, GitOps, observability</span></li>
+            <li><i class="dot done"></i><span>CI app — test, Trivy, push ECR, bump tag gitops</span></li>
+            <li><i class="dot done"></i><span>GitOps — ArgoCD</span></li>
+            <li><i class="dot todo"></i><span>Observability</span></li>
           </ul>
         </div>
       </div>
@@ -366,6 +368,19 @@ section[hidden] { display: none; }
     <div class="wrap">
       <p class="note">Mỗi việc mới sẽ có một bản xem trước như dưới đây. Bạn duyệt (hoặc sửa) trước, mình mới làm.</p>
       <div class="previews">
+        <article class="preview">
+          <p class="tag">CI/CD · Đã xong 10/12</p>
+          <h2>Merge code là có image mới và gitops đổi tag <span class="chip">xong · infra #14 · ADR 0005</span></h2>
+          <div class="tbl"><table>
+            <tr><th>Khi</th><th>CI làm gì</th></tr>
+            <tr><td>PR vào <code>minibank</code></td><td>Lint, test có Postgres thật (<code>-race</code>), build image, Trivy</td></tr>
+            <tr><td>Merge vào <code>main</code></td><td>Trivy → push <code>amd64</code> + <code>arm64</code> lên ECR (tag = git SHA) → bot sửa <code>newTag</code> trong <code>minibank-gitops</code></td></tr>
+          </table></div>
+          <dl class="kv">
+            <dt>Đã kiểm</dt><dd>Run đầu xanh; ECR có image 2 kiến trúc; commit của <code>minibank-ci[bot]</code> trong gitops</dd>
+            <dt>Chưa kiểm</dt><dd>ArgoCD deploy image mới này — xem ở lần <code>up</code> tới</dd>
+          </dl>
+        </article>
         <article class="preview">
           <p class="tag">GitOps · Đã xong 10/12</p>
           <h2>ArgoCD đọc repo gitops private và tự deploy <code>account</code> <span class="chip">xong · ADR 0004</span></h2>
