@@ -4,6 +4,7 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch: # publish again by hand
 
 permissions:
   contents: read
@@ -53,3 +54,107 @@ jobs:
           severity: CRITICAL
           ignore-unfixed: true
           exit-code: "1"
+
+  publish:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: [test, image]
+    runs-on: ubuntu-24.04
+    environment: release # holds the gitops app key; main only
+    permissions:
+      contents: read
+      id-token: write # AWS OIDC
+    concurrency:
+      group: release # one bump at a time
+      cancel-in-progress: false
+    env:
+      REPOSITORY: minibank/account
+      IMAGE: 701254204984.dkr.ecr.ap-southeast-1.amazonaws.com/minibank/account
+      OVERLAY: services/account/overlays/dev/kustomization.yaml
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      # a docs-only merge must not release a new image
+      - id: changes
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = push ] &&
+            git diff --quiet "$BEFORE" "$GITHUB_SHA" -- services/account internal go.mod go.sum .github/workflows/ci.yml; then
+            echo "release=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - if: steps.changes.outputs.release == 'true'
+        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          role-to-assume: arn:aws:iam::701254204984:role/app-ci
+          aws-region: ap-southeast-1
+      - if: steps.changes.outputs.release == 'true'
+        uses: aws-actions/amazon-ecr-login@7290e214a610b32bc0eef81748948b6d466a8783 # v2.2.0
+
+      # tags are immutable: a re-run must not push the same SHA again
+      - id: ecr
+        if: steps.changes.outputs.release == 'true'
+        run: |
+          if aws ecr describe-images --repository-name "$REPOSITORY" --image-ids imageTag="$GITHUB_SHA" >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - if: steps.changes.outputs.release == 'true' && steps.ecr.outputs.exists != 'true'
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      # scan what the cluster runs (arm64) before anything is pushed
+      - if: steps.changes.outputs.release == 'true' && steps.ecr.outputs.exists != 'true'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: services/account/Dockerfile
+          platforms: linux/arm64
+          load: true
+          tags: account:scan
+      - if: steps.changes.outputs.release == 'true' && steps.ecr.outputs.exists != 'true'
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: account:scan
+          version: v0.76.2
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+      - if: steps.changes.outputs.release == 'true' && steps.ecr.outputs.exists != 'true'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: services/account/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          provenance: false # keeps untagged entries out of ECR
+          tags: ${{ env.IMAGE }}:${{ github.sha }}
+
+      - id: token
+        if: steps.changes.outputs.release == 'true'
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.CI_APP_ID }}
+          private-key: ${{ secrets.CI_APP_PRIVATE_KEY }}
+          owner: ducnghiaaa
+          repositories: minibank-gitops
+          permission-contents: write
+      - if: steps.changes.outputs.release == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ducnghiaaa/minibank-gitops
+          token: ${{ steps.token.outputs.token }}
+          path: gitops
+      - if: steps.changes.outputs.release == 'true'
+        working-directory: gitops
+        run: |
+          sed -i "s/newTag: .*/newTag: \"$GITHUB_SHA\"/" "$OVERLAY"
+          grep -q "newTag: \"$GITHUB_SHA\"" "$OVERLAY"
+          git diff --quiet && exit 0
+          git config user.name "minibank-ci[bot]"
+          git config user.email "367266902+minibank-ci[bot]@users.noreply.github.com"
+          git commit -am "account: ${GITHUB_SHA::12}" -m "Source: $GITHUB_REPOSITORY@$GITHUB_SHA"
+          git push
