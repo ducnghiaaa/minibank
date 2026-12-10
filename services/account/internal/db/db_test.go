@@ -45,9 +45,13 @@ func TestSeed(t *testing.T) {
 	}
 
 	var system, merchants int
-	pool.QueryRow(ctx, `SELECT count(*) FROM accounts a JOIN balances b ON b.account_id = a.id
-		WHERE a.type = 'SYSTEM' AND b.allow_negative`).Scan(&system)
-	pool.QueryRow(ctx, `SELECT count(*) FROM accounts WHERE type = 'MERCHANT'`).Scan(&merchants)
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM accounts a JOIN balances b ON b.account_id = a.id
+		WHERE a.type = 'SYSTEM' AND b.allow_negative`).Scan(&system); err != nil {
+		t.Fatal(err)
+	}
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM accounts WHERE type = 'MERCHANT'`).Scan(&merchants); err != nil {
+		t.Fatal(err)
+	}
 	if system != 1 || merchants != 5 {
 		t.Errorf("seed: system=%d merchants=%d, want 1 and 5", system, merchants)
 	}

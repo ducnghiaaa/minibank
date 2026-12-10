@@ -39,7 +39,9 @@ func New(t *testing.T) *pgxpool.Pool {
 	}
 	t.Cleanup(func() {
 		pool.Close()
-		adminPool.Exec(ctx, "DROP DATABASE "+name+" WITH (FORCE)")
+		if _, err := adminPool.Exec(ctx, "DROP DATABASE "+name+" WITH (FORCE)"); err != nil {
+			t.Error(err)
+		}
 		adminPool.Close()
 	})
 	return pool
