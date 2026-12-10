@@ -196,7 +196,9 @@ func TestRules(t *testing.T) {
 	ctx := context.Background()
 	e := setup(t)
 	var merchant string
-	e.svc.Pool.QueryRow(ctx, `SELECT number FROM accounts WHERE type = 'MERCHANT' LIMIT 1`).Scan(&merchant)
+	if err := e.svc.Pool.QueryRow(ctx, `SELECT number FROM accounts WHERE type = 'MERCHANT' LIMIT 1`).Scan(&merchant); err != nil {
+		t.Fatal(err)
+	}
 
 	to := func(number string, amount int64, note, key string) Request {
 		return e.tokens.approve(Request{Sub: "sub-a", ToAccount: number, Amount: amount, Note: note, IdempotencyKey: key})
@@ -232,12 +234,16 @@ func TestDailyLimit(t *testing.T) {
 	// give A enough to hit the 100M daily limit before running out
 	tx, _ := e.svc.Pool.Begin(ctx)
 	var bank int64
-	tx.QueryRow(ctx, `SELECT id FROM accounts WHERE type = 'SYSTEM'`).Scan(&bank)
+	if err := tx.QueryRow(ctx, `SELECT id FROM accounts WHERE type = 'SYSTEM'`).Scan(&bank); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := ledger.Post(ctx, tx, ledger.Entry{Type: "OPENING", From: bank, To: e.a.ID, Amount: 200_000_000,
 		Initiator: e.a.ID, IdempotencyKey: "top-up", RequestHash: "top-up"}); err != nil {
 		t.Fatal(err)
 	}
-	tx.Commit(ctx)
+	if err := tx.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
 
 	for i, amount := range []int64{50_000_000, 50_000_000} {
 		if _, err := e.svc.Transfer(ctx, e.req(fmt.Sprint("ok-", i), amount)); err != nil {

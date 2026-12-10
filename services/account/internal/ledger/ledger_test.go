@@ -20,8 +20,12 @@ func setup(t *testing.T) (*pgxpool.Pool, int64, int64) {
 		t.Fatal(err)
 	}
 	var bank, merchant int64
-	pool.QueryRow(ctx, `SELECT id FROM accounts WHERE type = 'SYSTEM'`).Scan(&bank)
-	pool.QueryRow(ctx, `SELECT id FROM accounts WHERE type = 'MERCHANT' ORDER BY id LIMIT 1`).Scan(&merchant)
+	if err := pool.QueryRow(ctx, `SELECT id FROM accounts WHERE type = 'SYSTEM'`).Scan(&bank); err != nil {
+		t.Fatal(err)
+	}
+	if err := pool.QueryRow(ctx, `SELECT id FROM accounts WHERE type = 'MERCHANT' ORDER BY id LIMIT 1`).Scan(&merchant); err != nil {
+		t.Fatal(err)
+	}
 	t.Cleanup(func() {
 		if err := ledger.CheckInvariants(ctx, pool); err != nil {
 			t.Error(err)
@@ -68,7 +72,9 @@ func TestPostMovesMoneyAndWritesEvent(t *testing.T) {
 	}
 
 	var events int
-	pool.QueryRow(ctx, `SELECT count(*) FROM outbox WHERE payload->>'amount' = '5000'`).Scan(&events)
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM outbox WHERE payload->>'amount' = '5000'`).Scan(&events); err != nil {
+		t.Fatal(err)
+	}
 	if events != 1 {
 		t.Errorf("outbox events = %d, want 1", events)
 	}
@@ -84,7 +90,9 @@ func TestInsufficientFundsWritesNothing(t *testing.T) {
 		t.Fatalf("err = %v, want ErrInsufficientFunds", err)
 	}
 	var n int
-	pool.QueryRow(ctx, `SELECT (SELECT count(*) FROM transactions) + (SELECT count(*) FROM outbox)`).Scan(&n)
+	if err := pool.QueryRow(ctx, `SELECT (SELECT count(*) FROM transactions) + (SELECT count(*) FROM outbox)`).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
 	if n != 0 {
 		t.Errorf("rows written = %d, want 0", n)
 	}

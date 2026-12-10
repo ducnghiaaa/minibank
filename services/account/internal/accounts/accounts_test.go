@@ -107,8 +107,12 @@ func TestMeInParallel(t *testing.T) {
 		}
 	}
 	var accounts, openings int
-	s.Pool.QueryRow(ctx, `SELECT count(*) FROM accounts WHERE owner_sub = 'sub-race'`).Scan(&accounts)
-	s.Pool.QueryRow(ctx, `SELECT count(*) FROM transactions WHERE type = 'OPENING'`).Scan(&openings)
+	if err := s.Pool.QueryRow(ctx, `SELECT count(*) FROM accounts WHERE owner_sub = 'sub-race'`).Scan(&accounts); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Pool.QueryRow(ctx, `SELECT count(*) FROM transactions WHERE type = 'OPENING'`).Scan(&openings); err != nil {
+		t.Fatal(err)
+	}
 	if accounts != 1 || openings != 1 {
 		t.Errorf("accounts=%d openings=%d, want 1 and 1", accounts, openings)
 	}
@@ -186,7 +190,9 @@ func TestMeUserInfoDownOpensNothing(t *testing.T) {
 		t.Fatal("want an error when the name cannot be read")
 	}
 	var n int
-	s.Pool.QueryRow(ctx, `SELECT count(*) FROM accounts WHERE owner_sub = 'sub-x'`).Scan(&n)
+	if err := s.Pool.QueryRow(ctx, `SELECT count(*) FROM accounts WHERE owner_sub = 'sub-x'`).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
 	if n != 0 {
 		t.Errorf("accounts = %d, want 0 (retry later, with the right name)", n)
 	}
