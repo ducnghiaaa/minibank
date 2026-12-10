@@ -17,6 +17,7 @@ _Last updated: 2026-12-10_
 | Ephemeral — `nat` | **Done** (PR infra #10, ADR 0002) — applied once by hand, route `active`, destroyed |
 | Ephemeral — `eks` | **Done** (PR infra #11, ADR 0003) |
 | `account` on EKS | **Done 2026-12-10** — real Cognito token → pod → Pod Identity → Aurora (IAM auth): account opened with 10,000,000 gift. Persistent `iam` stack (PR infra #12), manifests (gitops PR #1) |
+| GitOps — ArgoCD | **Done 2026-12-10** — `ephemeral/argocd-bootstrap` (GitHub App, root app); `root` and `account` `Synced`/`Healthy`, selfHeal tested. ADR 0004 |
 | App — `account` | **Done** PR 1–6: skeleton, ledger, opening, transfers, lookup + history, AWS-ready (IAM DB auth, Aurora wake-up, userInfo) |
 | App — merchant payments, `security`, `notification`, `frontend` | Not started (payments postponed until `account` runs on the cluster) |
 
@@ -68,6 +69,7 @@ workload/dev/persistent/registry     ECR repos + lifecycle (plain resources)
 workload/dev/persistent/messaging    SNS → SQS + DLQ, queue policy Service sns + SourceArn
 workload/dev/persistent/identity     Cognito pool (Essentials), web + e2e-test clients, Managed Login v2
 workload/dev/persistent/data         Aurora Serverless v2, SG aurora + SG db-clients (badge)
+workload/dev/ephemeral/argocd-bootstrap  ArgoCD 3.6.3 (chart 10.20.0), repo credential (write-only), root app
 workload/dev/ephemeral/nat           fck-nat t4g.nano + EIP + SG + 0.0.0.0/0 route (plain resources, apply/destroy by hand)
 workload/dev/ephemeral/eks           EKS 1.37 (module 21.30.2), 4 add-ons, 1 × t4g.medium node `system` in 1a with SG db-clients (not merged yet)
 .github/workflows/terraform-pr.yml   fmt + plan on PR, one job per stack (matrix)
@@ -137,6 +139,8 @@ Libraries: pgx v5.12.0, goose v3.29.0, golang-jwt v5.3.1, keyfunc v3.9.1, AWS SD
   **and** `encryption_config = null` together. `terraform plan` hides the `db-clients` SG on the node
   (`known after apply`); check it with `aws ec2 describe-instances` after apply — it was attached.
   Extended support is $0.50/h vs $0.10/h, so never pin an old version.
+- **GitHub App secret** `minibank/dev/argocd-github-app` is created by hand (persistent, ~$0.40/month);
+  fix a wrong value with `put-secret-value`.
 - **Run terraform inside the stack folder:** from the repo root it says `No configuration files`.
 - **`admin-initiate-auth` tokens cannot call `userInfo`** (401: no `openid` scope), so opening an
   account fails with `customer name`. Use a code-flow token from the `web` client. E2E scripts need
@@ -144,14 +148,18 @@ Libraries: pgx v5.12.0, goose v3.29.0, golang-jwt v5.3.1, keyfunc v3.9.1, AWS SD
 - **DB bootstrap is per Aurora cluster, not per `up`:** the `account` DB user survives `down`.
 - **Pasting a block with `read` in it:** `read` swallows the next line as the password. Run it alone.
 - **Running `account` keeps Aurora awake** (readiness pings): scale to 0 when idle.
+- **ArgoCD order:** `PreSync` runs before the ConfigMap exists, so the migrate Job is a `Sync` hook with
+  sync waves. ArgoCD's selfHeal also undoes `kubectl scale`, so Aurora cannot be put to sleep that way.
+- **`down` order:** `argocd-bootstrap` → `eks` → `nat`.
+- **Check `git status` before pushing:** untracked `kustomization.yaml` files were left out once.
 - **SG as a badge:** Aurora allows 5432 from SG `db-clients`; ephemeral nodes attach the badge,
   so persistent never references ephemeral security groups. SGs are stateful; NACLs are not.
 
 ## Next steps
 
-1. **Housekeeping:** merge infra #12 and gitops #1; commit this handoff and the prototype in `minibank`.
-2. **ArgoCD** (preview in prototype, waiting for approval): GitHub App for the private gitops repo,
-   `ephemeral/argocd-bootstrap`, root app. Then GitOps Bridge, app CI, `up`/`down`.
+1. **Housekeeping:** PR for branch `argocd-bootstrap` (`minibank-infra`); commit ADR 0004, handoff and prototype.
+2. **Next (preview first):** app CI (build + push image, bump tag in gitops), then `up`/`down` workflows,
+   GitOps Bridge (AWS values are still typed by hand in the dev overlay, spec §9.2).
 3. **Open decision:** guardrail layer 6 — an SCP denying deletes of Aurora / Cognito / hosted zone /
    KMS / state bucket to everyone except role `tf-apply`.
 

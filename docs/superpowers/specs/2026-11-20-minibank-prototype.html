@@ -337,7 +337,7 @@ section[hidden] { display: none; }
             <li><i class="dot done"></i><span><code>nat</code> — fck-nat t4g.nano (PR #10)</span></li>
             <li><i class="dot done"></i><span><code>eks</code> — cụm 1.37 + node hệ thống (PR #11)</span></li>
             <li><i class="dot todo"></i><span><code>addons-iam</code> — Pod Identity</span></li>
-            <li><i class="dot todo"></i><span><code>argocd-bootstrap</code></span></li>
+            <li><i class="dot done"></i><span><code>argocd-bootstrap</code> — ArgoCD + root app</span></li>
           </ul>
         </div>
         <div class="stack-group">
@@ -367,8 +367,8 @@ section[hidden] { display: none; }
       <p class="note">Mỗi việc mới sẽ có một bản xem trước như dưới đây. Bạn duyệt (hoặc sửa) trước, mình mới làm.</p>
       <div class="previews">
         <article class="preview">
-          <p class="tag">GitOps · Xem trước, chờ duyệt</p>
-          <h2>ArgoCD đọc repo gitops private và tự deploy <code>account</code> <span class="chip">chưa làm</span></h2>
+          <p class="tag">GitOps · Đã xong 10/12</p>
+          <h2>ArgoCD đọc repo gitops private và tự deploy <code>account</code> <span class="chip">xong · ADR 0004</span></h2>
           <p>Thay <code>kubectl apply</code> bằng GitOps: merge vào <code>minibank-gitops</code> là cụm tự cập nhật. Đây là phần "GitOps" trong tên đề tài.</p>
           <div class="tbl"><table>
             <tr><th>Bước</th><th>Làm gì</th><th>Ai</th></tr>
@@ -380,7 +380,7 @@ section[hidden] { display: none; }
           <dl class="kv">
             <dt>Kiểm tra</dt><dd>Application <code>account</code> <code>Synced</code> + <code>Healthy</code>; sửa 1 giá trị trong gitops, merge, cụm tự đổi theo</dd>
             <dt>Chưa làm ở PR này</dt><dd>GitOps Bridge (Terraform đẩy endpoint Aurora, ID Cognito vào ArgoCD). Tạm thời các giá trị đó vẫn gõ tay trong overlay, lệch spec §9.2 và sẽ sửa ở PR sau</dd>
-            <dt>Đánh đổi</dt><dd>Private key của GitHub App nằm trong Terraform state (spec §8 đã chấp nhận: state mã hoá trên S3) → ghi ADR</dd>
+            <dt>Đánh đổi</dt><dd>Private key <strong>không</strong> nằm trong Terraform state (dùng <code>ephemeral</code> + <code>data_wo</code>) → ADR 0004</dd>
             <dt>Tiền</dt><dd>Không thêm node; chỉ secret ≈ $0.40/tháng</dd>
           </dl>
         </article>
