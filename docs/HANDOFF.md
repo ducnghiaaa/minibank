@@ -21,7 +21,8 @@ _Last updated: 2026-12-10_
 | App — `account` | **Done** PR 1–6: skeleton, ledger, opening, transfers, lookup + history, AWS-ready (IAM DB auth, Aurora wake-up, userInfo) |
 | App — merchant payments, `security`, `notification`, `frontend` | Not started (payments postponed until `account` runs on the cluster) |
 
-**Running cost:** **cluster is UP** since 2026-12-10 morning (NAT + EKS + node ≈ $0.153/h, plus Aurora while the `account` pod is running). `down` = destroy `eks`, then `nat`.
+**Running cost:** nothing billed per hour (checked 2026-12-10 11:17 after `down`: 0 EKS, 0 EC2, 0 EIP, no `0.0.0.0/0` route).
+`up` = apply `nat` → `eks` → `argocd-bootstrap`; ArgoCD then deploys `account` by itself (DB user and image `0.1.0` stay).
 Always-on: hosted zone ~$0.50/month, Aurora storage + its RDS-managed secret (~$1.5/month,
 compute sleeps at 0 ACU), ECR, SNS/SQS and Cognito within free tiers.
 
