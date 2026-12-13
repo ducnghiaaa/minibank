@@ -18,7 +18,17 @@ npm run dev
 
 Open <http://localhost:5173>. The port is fixed because it is registered as a Cognito callback URL.
 
-Calls to `/api/*` are proxied to the account service on `localhost:8080`.
+Calls to `/api/*` are proxied to the account service on `localhost:8080`, and `/signer/*` to the
+stand-in signer on `localhost:9000` (`devtoken`, started by the same compose command).
+
+## Against the cluster
+
+Stop compose, then forward both ports and run `npm run dev` as above:
+
+```sh
+kubectl -n minibank port-forward svc/account 8080:80
+kubectl -n minibank port-forward svc/signer 9000:80   # in another terminal
+```
 
 ## Build
 

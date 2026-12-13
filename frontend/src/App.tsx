@@ -7,9 +7,11 @@ import { Icon, type IconName } from "./icons";
 import { History } from "./pages/History";
 import { Login } from "./pages/Login";
 import { Overview, type OverviewData } from "./pages/Overview";
+import { Transfer } from "./pages/Transfer";
 
 const pages: { hash: string; label: string; icon: IconName }[] = [
   { hash: "#/", label: "Tổng quan", icon: "grid" },
+  { hash: "#/transfer", label: "Chuyển tiền", icon: "send" },
   { hash: "#/history", label: "Lịch sử", icon: "clock" },
 ];
 
@@ -57,10 +59,16 @@ function Shell() {
     loadOverview().then(setData, () => setFailed(true));
   }, [hash, attempt]);
 
+  // after a transfer: refresh the balance behind the current screen, keep the old one if it fails
+  const reload = () => void loadOverview().then(setData, () => {});
+
+  const [page, query] = hash.split("?");
   const name = data?.account.display_name ?? "";
   const links = pages.map((p) => (
-    <a key={p.hash} href={p.hash} className={hash === p.hash ? "on" : ""}>
-      <Icon name={p.icon} />
+    <a key={p.hash} href={p.hash} className={page === p.hash ? "on" : ""}>
+      <span>
+        <Icon name={p.icon} />
+      </span>
       {p.label}
     </a>
   ));
@@ -90,8 +98,10 @@ function Shell() {
           <Failed retry={() => setAttempt(attempt + 1)} />
         ) : !data ? (
           <Loading />
-        ) : hash === "#/history" ? (
+        ) : page === "#/history" ? (
           <History />
+        ) : page === "#/transfer" ? (
+          <Transfer key={hash} data={data} to={new URLSearchParams(query).get("to") ?? ""} onDone={reload} />
         ) : (
           <Overview data={data} />
         )}

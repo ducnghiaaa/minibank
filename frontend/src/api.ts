@@ -1,4 +1,4 @@
-import { dropSession, getToken } from "./auth";
+import { dropSession, getSub, getToken } from "./auth";
 
 export type Account = { number: string; display_name: string; balance: number };
 
@@ -42,4 +42,53 @@ export async function getTransactionsSince(from: Date): Promise<Item[]> {
     cursor = page.next_cursor ?? "";
   } while (cursor);
   return items;
+}
+
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+  ) {
+    super(code);
+  }
+}
+
+async function failure(res: Response): Promise<ApiError> {
+  if (res.status === 401) dropSession();
+  const body = (await res.json().catch(() => ({}))) as { error?: string };
+  return new ApiError(res.status, body.error ?? "");
+}
+
+export async function lookup(number: string): Promise<string> {
+  const res = await fetch(`/api/accounts/lookup?number=${number}`, {
+    headers: { Authorization: `Bearer ${getToken()}` },
+  });
+  if (!res.ok) throw await failure(res);
+  return ((await res.json()) as { masked_name: string }).masked_name;
+}
+
+export type Order = { to: string; amount: number; note: string; key: string };
+
+export type Receipt = { transaction_id: number; created_at: string; balance_after: number };
+
+// Safe to call again with the same order: the key makes the server move the money only once.
+export async function transfer({ to, amount, note, key }: Order): Promise<Receipt> {
+  // stand-in signer until the security service checks a PIN (ADR 0007)
+  const query = new URLSearchParams({ sub: getSub(), to, amount: String(amount), key });
+  const signed = await fetch(`/signer/txn-token?${query}`);
+  // a signer failure says nothing about an earlier attempt: not an ApiError, so the screen offers a retry
+  if (!signed.ok) throw new Error(`signer: ${signed.status}`);
+
+  const res = await fetch("/api/transfers", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${getToken()}`,
+      "Content-Type": "application/json",
+      "Idempotency-Key": key,
+      "X-Transaction-Token": (await signed.text()).trim(),
+    },
+    body: JSON.stringify({ to_account: to, amount, note }),
+  });
+  if (!res.ok) throw await failure(res);
+  return (await res.json()) as Receipt;
 }

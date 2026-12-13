@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { Account, Item } from "../api";
 import { Network, TxList } from "../components";
-import { accountNumber, greeting, firstName, initials, money, signed } from "../format";
+import { accountNumber, greeting, firstName, initials, money, recentRecipients, signed } from "../format";
 import { Icon } from "../icons";
 
 export type OverviewData = { account: Account; recent: Item[]; month: Item[] };
@@ -9,11 +9,7 @@ export type OverviewData = { account: Account; recent: Item[]; month: Item[] };
 export function Overview({ data }: { data: OverviewData }) {
   const { account, recent, month } = data;
   const sum = (dir: Item["direction"]) => month.filter((i) => i.direction === dir).reduce((s, i) => s + i.amount, 0);
-  const recipients = [
-    ...new Map(
-      month.filter((i) => i.direction === "out" && i.type === "TRANSFER").map((i) => [i.counterparty_number, i]),
-    ).values(),
-  ].slice(0, 3);
+  const recipients = recentRecipients(month);
 
   return (
     <>
@@ -58,13 +54,13 @@ export function Overview({ data }: { data: OverviewData }) {
             <section className="card">
               <h3>Người nhận gần đây</h3>
               {recipients.map((r) => (
-                <div className="person" key={r.counterparty_number}>
+                <a className="person" key={r.counterparty_number} href={`#/transfer?to=${r.counterparty_number}`}>
                   <span className="avatar soft">{initials(r.counterparty_name)}</span>
                   <span>
                     <strong>{r.counterparty_name}</strong>
                     <small>{accountNumber(r.counterparty_number)}</small>
                   </span>
-                </div>
+                </a>
               ))}
             </section>
           )}
@@ -92,6 +88,10 @@ function BalanceCard({ account }: { account: Account }) {
         </button>
       </div>
       <strong className="amount">{hidden ? "••••••••" : `${money(account.balance)} đ`}</strong>
+      <a className="cta only-wide" href="#/transfer">
+        <Icon name="send" />
+        Chuyển tiền
+      </a>
       <div>
         <small>Số tài khoản</small>
         <div className="number">

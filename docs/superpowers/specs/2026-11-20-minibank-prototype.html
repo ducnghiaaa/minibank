@@ -353,7 +353,8 @@ section[hidden] { display: none; }
             <li><i class="dot done"></i><span><code>account</code> chạy trên EKS với Cognito + Aurora thật</span></li>
             <li><i class="dot todo"></i><span><code>security</code> — PIN, token</span></li>
             <li><i class="dot todo"></i><span><code>notification</code> — WebSocket</span></li>
-            <li><i class="dot todo"></i><span><code>frontend</code> — React</span></li>
+            <li><i class="dot done"></i><span><code>frontend</code> — đăng nhập, tổng quan, lịch sử (PR #13)</span></li>
+            <li><i class="dot todo"></i><span><code>frontend</code> — chuyển tiền + signer tạm (chờ merge, ADR 0007)</span></li>
             <li><i class="dot done"></i><span>CI app — test, Trivy, push ECR, bump tag gitops</span></li>
             <li><i class="dot done"></i><span>GitOps — ArgoCD</span></li>
             <li><i class="dot todo"></i><span>Observability</span></li>
@@ -369,12 +370,23 @@ section[hidden] { display: none; }
       <p class="note">Mỗi việc mới sẽ có một bản xem trước như dưới đây. Bạn duyệt (hoặc sửa) trước, mình mới làm.</p>
       <div class="previews">
         <article class="preview">
+          <p class="tag">Demo giảng viên · 13/12</p>
+          <h2>Chuyển tiền trên web, chạy thật trên EKS <span class="chip">chờ merge · ADR 0007</span></h2>
+          <dl class="kv">
+            <dt>Luồng</dt><dd>Nhập số tài khoản → hiện tên đã che → xác nhận (số tiền bằng chữ) → thành công. Mất mạng giữa chừng: <strong>Thử lại</strong> không trừ tiền hai lần</dd>
+            <dt>Đã kiểm</dt><dd>Trên máy: bấm đúp và mất phản hồi đều chỉ trừ một lần</dd>
+            <dt>Chưa kiểm</dt><dd>Trên EKS: cần merge hai PR rồi <code>up</code></dd>
+            <dt>Đánh đổi</dt><dd>Signer tạm thay <code>security</code>, chưa hỏi PIN; chỉ gọi được trong cụm</dd>
+            <dt>Cách demo</dt><dd>Web chạy trên laptop, <code>port-forward</code> vào <code>account</code> và <code>signer</code></dd>
+          </dl>
+        </article>
+        <article class="preview">
           <p class="tag">Vòng đời cụm · Đã xong 10/12</p>
           <h2>Bấm <code>up</code> là có cụm, bấm <code>down</code> là sạch <span class="chip">xong · infra #15</span></h2>
           <dl class="kv">
             <dt><code>up</code></dt><dd><strong>15 phút 26 giây</strong> từ không có gì đến <code>account</code> Healthy (EKS ~12 phút)</dd>
             <dt><code>down</code></dt><dd><strong>~15 phút</strong>, kiểm tra mồ côi: sạch</dd>
-            <dt>Còn lại</dt><dd>Tự tắt lúc 01:00 (lịch GitHub), lưới an toàn 02:00 (EventBridge + CodeBuild)</dd>
+            <dt>Tự tắt</dt><dd>Xong 13/12 (infra #17 · ADR 0006): lịch GitHub 01:00, lưới an toàn EventBridge + CodeBuild 02:00</dd>
           </dl>
         </article>
         <article class="preview">

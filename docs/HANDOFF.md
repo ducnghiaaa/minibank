@@ -3,7 +3,7 @@
 Where the project is and what to do next. Update this file at the end of each work session.
 Public repo: no secrets here.
 
-_Last updated: 2026-12-10_
+_Last updated: 2026-12-13_
 
 ## Status
 
@@ -21,10 +21,13 @@ _Last updated: 2026-12-10_
 | App CI | **Done 2026-12-10** — PR: lint, tests with Postgres, build, Trivy; `main`: scan, push multi-arch image tagged with the SHA, `minibank-ci[bot]` bumps `newTag` in gitops. Role `app-ci` (infra PR #14), ADR 0005 |
 | `up` / `down` | **Done 2026-12-10** (infra PR #15 role `lifecycle` + access entries; scripts and workflows) — baseline: `up` 15m26s from nothing to `account` Healthy (eks ~12m), `down` ~15m (eks ~12m), orphan check clean. CI-built image deployed by ArgoCD |
 | App — `account` | **Done** PR 1–6: skeleton, ledger, opening, transfers, lookup + history, AWS-ready (IAM DB auth, Aurora wake-up, userInfo) |
-| App — merchant payments, `security`, `notification`, `frontend` | Not started (payments postponed until `account` runs on the cluster) |
+| Auto-down | **Done 2026-12-13** (infra PR #17) — GitHub cron 01:00 + EventBridge Scheduler → CodeBuild 02:00; CodeBuild tested once. ADR 0006 |
+| App — `frontend` | Sign-in, overview, history merged (PR #13). Transfer screen: branch `ui-transfer`, tested locally. Not hosted yet (S3 + CloudFront later) |
+| Stand-in signer | Written, not merged: `cmd/devtoken` with `TXN_ONLY` in the cluster instead of `security`, no PIN. ADR 0007 |
+| App — merchant payments, `security`, `notification` | Not started |
 
 **Running cost:** nothing billed per hour (checked after the `down` workflow, 2026-12-10 15:00).
-`up` / `down`: `gh workflow run up|down` in `minibank-infra`. **No auto-off yet**: run `down` yourself.
+`up` / `down`: `gh workflow run up|down` in `minibank-infra`. Auto-down at 01:00 and 02:00 if you forget.
 Always-on: hosted zone ~$0.50/month, Aurora storage + its RDS-managed secret (~$1.5/month,
 compute sleeps at 0 ACU), ECR, SNS/SQS and Cognito within free tiers.
 
@@ -81,6 +84,8 @@ workload/dev/ephemeral/eks           EKS 1.37 (module 21.30.2), 4 add-ons, 1 × 
 ## What is in `minibank` (app)
 
 ```
+frontend/                        React web app (see its README)
+compose.cognito.yaml             local stack that trusts the real Cognito pool
 compose.yaml                     postgres:16, account-migrate (one-shot), account, devtoken
 cmd/devtoken/                    fake Cognito (RS256 access tokens) + fake security (ES256 txn tokens)
 internal/platform/               logging, httpserver (graceful SIGTERM), auth (JWT), dbtest
@@ -164,10 +169,11 @@ Libraries: pgx v5.12.0, goose v3.29.0, golang-jwt v5.3.1, keyfunc v3.9.1, AWS SD
 
 ## Next steps
 
-1. **Next:** auto-off (approved): GitHub cron 01:00, then CodeBuild + EventBridge Scheduler 02:00 as a
-   safety net. ADR for the `lifecycle` role with it.
-2. Then GitOps Bridge (AWS values are still typed by
-   hand in the dev overlay, spec §9.2).
+1. **Lecturer demo (~2026-12-16).** Merge the gitops `signer` PR **first**, then the `minibank` PR
+   (its CI writes the signer image tag into that overlay). Then `up`, port-forward `account` and
+   `signer` (`frontend/README.md`), rehearse, record a backup video. Start `up` 30 minutes early.
+2. After the demo: GitOps Bridge (AWS values are still typed by hand in the dev overlay, spec §9.2),
+   then `edge` (S3 + CloudFront) and `security` (PIN), which replaces the stand-in signer.
 3. **Open decision:** guardrail layer 6 — an SCP denying deletes of Aurora / Cognito / hosted zone /
    KMS / state bucket to everyone except role `tf-apply`.
 
@@ -177,8 +183,8 @@ Libraries: pgx v5.12.0, goose v3.29.0, golang-jwt v5.3.1, keyfunc v3.9.1, AWS SD
 CloudFront) · workload IAM roles · CI roles done.
 **Ephemeral infra:** `addons-iam` · `argocd-bootstrap` done.
 **GitOps:** add-ons, service manifests, DB bootstrap Job.
-**App:** merchant payments · `security` · `notification` · `frontend` (+ SPA publish in CI).
-**Infra CI / lifecycle:** tflint, trivy, Infracost, apply on merge, drift, `up`/`down`, auto-off at 01:00, Cost Anomaly Detection.
+**App:** merchant payments · `security` · `notification` · SPA publish in CI.
+**Infra CI / lifecycle:** tflint, trivy, Infracost, apply on merge, drift, Cost Anomaly Detection.
 **Observability:** Grafana Cloud + 4 alerts.
 
 ## Open cleanups
