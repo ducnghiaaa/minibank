@@ -18,12 +18,13 @@ _Last updated: 2026-12-10_
 | Ephemeral — `eks` | **Done** (PR infra #11, ADR 0003) |
 | `account` on EKS | **Done 2026-12-10** — real Cognito token → pod → Pod Identity → Aurora (IAM auth): account opened with 10,000,000 gift. Persistent `iam` stack (PR infra #12), manifests (gitops PR #1) |
 | GitOps — ArgoCD | **Done 2026-12-10** — `ephemeral/argocd-bootstrap` (GitHub App, root app); `root` and `account` `Synced`/`Healthy`, selfHeal tested. ADR 0004 |
-| App CI | **Done 2026-12-10** — PR: lint, tests with Postgres, build, Trivy; `main`: scan, push multi-arch image tagged with the SHA, `minibank-ci[bot]` bumps `newTag` in gitops. Role `app-ci` (infra PR #14), ADR 0005. New image **not yet deployed on a cluster** |
+| App CI | **Done 2026-12-10** — PR: lint, tests with Postgres, build, Trivy; `main`: scan, push multi-arch image tagged with the SHA, `minibank-ci[bot]` bumps `newTag` in gitops. Role `app-ci` (infra PR #14), ADR 0005 |
+| `up` / `down` | **Done 2026-12-10** (infra PR #15 role `lifecycle` + access entries; scripts and workflows) — baseline: `up` 15m26s from nothing to `account` Healthy (eks ~12m), `down` ~15m (eks ~12m), orphan check clean. CI-built image deployed by ArgoCD |
 | App — `account` | **Done** PR 1–6: skeleton, ledger, opening, transfers, lookup + history, AWS-ready (IAM DB auth, Aurora wake-up, userInfo) |
 | App — merchant payments, `security`, `notification`, `frontend` | Not started (payments postponed until `account` runs on the cluster) |
 
-**Running cost:** nothing billed per hour (checked 2026-12-10 11:17 after `down`: 0 EKS, 0 EC2, 0 EIP, no `0.0.0.0/0` route).
-`up` = apply `nat` → `eks` → `argocd-bootstrap`; ArgoCD then deploys `account` by itself (the DB user and the ECR images stay).
+**Running cost:** nothing billed per hour (checked after the `down` workflow, 2026-12-10 15:00).
+`up` / `down`: `gh workflow run up|down` in `minibank-infra`. **No auto-off yet**: run `down` yourself.
 Always-on: hosted zone ~$0.50/month, Aurora storage + its RDS-managed secret (~$1.5/month,
 compute sleeps at 0 ACU), ECR, SNS/SQS and Cognito within free tiers.
 
@@ -132,7 +133,7 @@ Libraries: pgx v5.12.0, goose v3.29.0, golang-jwt v5.3.1, keyfunc v3.9.1, AWS SD
 - **Two GitHub accounts:** `gh`/git may be logged in as the company account (`nghiand21`); a push
   then fails with 403 and `gh pr create` silently makes a **fork PR**, which gets no CI (OIDC trust
   is for `ducnghiaaa/minibank-infra` only). Run `gh auth switch --user ducnghiaaa` before pushing.
-- **Ephemeral stacks have no `up`/`down` yet:** `nat` was applied and destroyed by hand. The route
+- **NAT route ownership:** the route
   lives in the persistent route table but is owned by the `nat` state, so `destroy` removes it.
 - **NAT proven with real traffic (2026-12-07):** a pod on the `system` node ran
   `wget https://checkip.amazonaws.com` and got the NAT's Elastic IP. Same path pulled the image
@@ -163,8 +164,9 @@ Libraries: pgx v5.12.0, goose v3.29.0, golang-jwt v5.3.1, keyfunc v3.9.1, AWS SD
 
 ## Next steps
 
-1. **On the next `up`:** check ArgoCD deploys the CI-built image (migrate Job + `account` Healthy).
-2. **Next (preview first):** `up`/`down` workflows, then GitOps Bridge (AWS values are still typed by
+1. **Next:** auto-off (approved): GitHub cron 01:00, then CodeBuild + EventBridge Scheduler 02:00 as a
+   safety net. ADR for the `lifecycle` role with it.
+2. Then GitOps Bridge (AWS values are still typed by
    hand in the dev overlay, spec §9.2).
 3. **Open decision:** guardrail layer 6 — an SCP denying deletes of Aurora / Cognito / hosted zone /
    KMS / state bucket to everyone except role `tf-apply`.
@@ -172,8 +174,8 @@ Libraries: pgx v5.12.0, goose v3.29.0, golang-jwt v5.3.1, keyfunc v3.9.1, AWS SD
 ## Roadmap — left for phase 1 (~end of 12/2026)
 
 **Persistent infra:** `data` part 2 (KMS, Secrets for `security`) · `edge` (ACM, S3 SPA,
-CloudFront) · workload IAM roles · CI role `lifecycle`.
-**Ephemeral infra:** `addons-iam` · `argocd-bootstrap` · `up`/`down` workflows.
+CloudFront) · workload IAM roles · CI roles done.
+**Ephemeral infra:** `addons-iam` · `argocd-bootstrap` done.
 **GitOps:** add-ons, service manifests, DB bootstrap Job.
 **App:** merchant payments · `security` · `notification` · `frontend` (+ SPA publish in CI).
 **Infra CI / lifecycle:** tflint, trivy, Infracost, apply on merge, drift, `up`/`down`, auto-off at 01:00, Cost Anomaly Detection.
