@@ -7,9 +7,10 @@ export default defineConfig({
     // Cognito only accepts this callback URL, so never move to another port
     port: 5173,
     strictPort: true,
-    // account: docker compose, or `kubectl port-forward` to the cluster
+    // account and signer: docker compose, or `kubectl port-forward` to the cluster
     proxy: {
       "/api": { target: "http://localhost:8080", rewrite: (path) => path.replace(/^\/api/, "") },
+      "/signer": { target: "http://localhost:9000", rewrite: (path) => path.replace(/^\/signer/, "") },
     },
   },
 });

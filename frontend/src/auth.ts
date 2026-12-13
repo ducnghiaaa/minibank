@@ -14,6 +14,12 @@ const random = () => base64url(crypto.getRandomValues(new Uint8Array(32)));
 
 export const getToken = () => sessionStorage.getItem(TOKEN);
 
+// the customer id (`sub`) inside the access token
+export const getSub = (): string => {
+  const payload = getToken()!.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+  return JSON.parse(atob(payload)).sub;
+};
+
 export async function signIn(page: "authorize" | "signup" = "authorize") {
   const verifier = random();
   const state = random();

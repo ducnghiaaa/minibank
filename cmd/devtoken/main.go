@@ -1,6 +1,9 @@
-// Command devtoken is a fake login and PIN server for local development. It stands in for
-// Cognito (access tokens, RS256) and for the security service (transaction tokens, ES256),
-// with the same claims both use. Never deploy it: anyone can get any token.
+// Command devtoken is a fake login and PIN server. It stands in for Cognito (access tokens,
+// RS256) and for the security service (transaction tokens, ES256), with the same claims both use.
+// It asks for no password or PIN, so never expose it.
+//
+// Locally it does both jobs. In the cluster, until the security service exists, it runs with
+// TXN_ONLY=true: transaction tokens only, reachable inside the cluster only (ADR 0007).
 //
 //	GET /.well-known/jwks.json                     Cognito-like keys
 //	GET /token?sub=user-1&name=Nguyen+Van+An       access token
@@ -27,17 +30,19 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 )
 
-const (
-	accessKID = "devtoken-access-1"
-	txnKID    = "devtoken-txn-1"
-)
-
 func main() {
 	issuer := os.Getenv("ISSUER") // must match AUTH_ISSUER; transaction tokens use ISSUER + "/security"
 	if issuer == "" {
 		issuer = "http://localhost:9000"
 	}
-	// new keys on each start: old tokens stop working after a restart
+	txnOnly := os.Getenv("TXN_ONLY") == "true"
+	log.Printf("devtoken: issuer %s, txn only %t, listening on :9000", issuer, txnOnly)
+	log.Fatal(http.ListenAndServe(":9000", newMux(issuer, txnOnly)))
+}
+
+func newMux(issuer string, txnOnly bool) *http.ServeMux {
+	// new keys and key ids on each start: an unknown id makes account fetch the JWKS again
+	accessKID, txnKID := "devtoken-access-"+randomID()[:8], "devtoken-txn-"+randomID()[:8]
 	rsaKey, err := rsa.GenerateKey(rand.Reader, 2048)
 	if err != nil {
 		log.Fatal(err)
@@ -47,21 +52,29 @@ func main() {
 		log.Fatal(err)
 	}
 
-	http.HandleFunc("GET /.well-known/jwks.json", func(w http.ResponseWriter, _ *http.Request) {
+	mux := http.NewServeMux()
+
+	login := func(pattern string, h http.HandlerFunc) {
+		if !txnOnly {
+			mux.HandleFunc(pattern, h)
+		}
+	}
+
+	login("GET /.well-known/jwks.json", func(w http.ResponseWriter, _ *http.Request) {
 		writeJWKS(w, map[string]string{
 			"kty": "RSA", "use": "sig", "alg": "RS256", "kid": accessKID,
 			"n": b64(rsaKey.N.Bytes()), "e": b64(big.NewInt(int64(rsaKey.E)).Bytes()),
 		})
 	})
 
-	http.HandleFunc("GET /security/.well-known/jwks.json", func(w http.ResponseWriter, _ *http.Request) {
+	mux.HandleFunc("GET /security/.well-known/jwks.json", func(w http.ResponseWriter, _ *http.Request) {
 		writeJWKS(w, map[string]string{
 			"kty": "EC", "use": "sig", "alg": "ES256", "kid": txnKID, "crv": "P-256",
 			"x": b64(ecKey.X.FillBytes(make([]byte, 32))), "y": b64(ecKey.Y.FillBytes(make([]byte, 32))),
 		})
 	})
 
-	http.HandleFunc("GET /token", func(w http.ResponseWriter, r *http.Request) {
+	login("GET /token", func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
 		if q.Get("sub") == "" {
 			http.Error(w, "sub is required", http.StatusBadRequest)
@@ -74,7 +87,7 @@ func main() {
 		})
 	})
 
-	http.HandleFunc("GET /txn-token", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /txn-token", func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
 		amount, err := strconv.ParseInt(q.Get("amount"), 10, 64)
 		if q.Get("sub") == "" || q.Get("to") == "" || q.Get("key") == "" || err != nil {
@@ -93,8 +106,7 @@ func main() {
 		})
 	})
 
-	log.Printf("devtoken: issuer %s, listening on :9000", issuer)
-	log.Fatal(http.ListenAndServe(":9000", nil))
+	return mux
 }
 
 func writeJWKS(w http.ResponseWriter, key map[string]string) {
