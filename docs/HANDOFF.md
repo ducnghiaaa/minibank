@@ -3,7 +3,7 @@
 Where the project is and what to do next. Update this file at the end of each work session.
 Public repo: no secrets here.
 
-_Last updated: 2026-12-13_
+_Last updated: 2026-12-15_
 
 ## Status
 
@@ -22,9 +22,10 @@ _Last updated: 2026-12-13_
 | `up` / `down` | **Done 2026-12-10** (infra PR #15 role `lifecycle` + access entries; scripts and workflows) — baseline: `up` 15m26s from nothing to `account` Healthy (eks ~12m), `down` ~15m (eks ~12m), orphan check clean. CI-built image deployed by ArgoCD |
 | App — `account` | **Done** PR 1–6: skeleton, ledger, opening, transfers, lookup + history, AWS-ready (IAM DB auth, Aurora wake-up, userInfo) |
 | Auto-down | **Done 2026-12-13** (infra PR #17) — GitHub cron 01:00 + EventBridge Scheduler → CodeBuild 02:00; CodeBuild tested once. ADR 0006 |
-| App — `frontend` | Sign-in, overview, history merged (PR #13). Transfer screen: branch `ui-transfer`, tested locally. Not hosted yet (S3 + CloudFront later) |
-| Stand-in signer | Written, not merged: `cmd/devtoken` with `TXN_ONLY` in the cluster instead of `security`, no PIN. ADR 0007 |
-| Front door (ADR 0008) | **Written 2026-12-15, not applied**: CloudFront + S3 + ALB, `edge` stack, add-ons in gitops, signer checks the Cognito token. Not proven on a live cluster |
+| App — `frontend` | Sign-in, overview, history, transfer (PRs #13–#15). Published to S3 by CI (`site` job) behind <https://bank.andrewnguyen.cloud> |
+| Stand-in signer | **Done 2026-12-15** — `cmd/devtoken` with `TXN_ONLY` instead of `security`; checks the Cognito token, signs only for that customer; no PIN. ADR 0007, 0008 |
+| Front door (ADR 0008) | **Up and checked from outside 2026-12-15** — CloudFront + S3 + ALB; `edge` stack (infra #18), add-ons + Ingress (gitops #4), cluster side (infra #19). From the Internet: `/api/healthz` 200, `/api/accounts/me` and `/signer/txn-token` 401 without token, the ALB does not answer when called directly, targets healthy. **Not yet done: sign up, log in and transfer in the browser** |
+| Phase 1 report | `docs/thesis/tien-do-dot-1.md` + `so-do-dot-1.png` (for the lecturer, 2026-12-14) |
 | App — merchant payments, `security`, `notification` | Not started |
 
 **Running cost:** nothing billed per hour (checked after the `down` workflow, 2026-12-10 15:00).
@@ -62,6 +63,7 @@ after every finished task.**
 | Aurora | `minibank-dev-aurora.cluster-c7qecqocg74h.ap-southeast-1.rds.amazonaws.com`, PG 16.15, 0–2 ACU, IAM auth, encrypted, master `minibank_admin` (secret managed by RDS) |
 | DB access | attach SG `minibank-dev-db-clients` to anything that must reach Aurora (5432) |
 | State bucket | `minibank-tfstate-701254204984` |
+| Front door | `bank.andrewnguyen.cloud` → CloudFront `EGC2SXTZ927P1`; web bucket `minibank-dev-web-701254204984`; `origin.andrewnguyen.cloud` → ALB `minibank-dev-origin` (record kept by external-dns) |
 | Budget | $40/month |
 
 ## What is in `minibank-infra`
@@ -76,6 +78,9 @@ workload/dev/persistent/registry     ECR repos + lifecycle (plain resources)
 workload/dev/persistent/messaging    SNS → SQS + DLQ, queue policy Service sns + SourceArn
 workload/dev/persistent/identity     Cognito pool (Essentials), web + e2e-test clients, Managed Login v2
 workload/dev/persistent/data         Aurora Serverless v2, SG aurora + SG db-clients (badge)
+workload/dev/persistent/iam          roles: account, lb-controller, external-dns (Pod Identity)
+workload/dev/persistent/auto-down    EventBridge Scheduler + CodeBuild, nightly safety net
+workload/dev/persistent/edge         2 ACM certs, S3 web bucket, CloudFront (2 functions), ALB security group, DNS
 workload/dev/ephemeral/argocd-bootstrap  ArgoCD 3.6.3 (chart 10.20.0), repo credential (write-only), root app
 workload/dev/ephemeral/nat           fck-nat t4g.nano + EIP + SG + 0.0.0.0/0 route (plain resources, apply/destroy by hand)
 workload/dev/ephemeral/eks           EKS 1.37 (module 21.30.2), 4 add-ons, 1 × t4g.medium node `system` in 1a with SG db-clients
@@ -165,33 +170,39 @@ Libraries: pgx v5.12.0, goose v3.29.0, golang-jwt v5.3.1, keyfunc v3.9.1, AWS SD
   sync waves. ArgoCD's selfHeal also undoes `kubectl scale`, so Aurora cannot be put to sleep that way.
 - **`down` order:** `argocd-bootstrap` → `eks` → `nat`.
 - **Check `git status` before pushing:** untracked `kustomization.yaml` files were left out once.
+- **CloudFront `custom_error_response` is distribution-wide:** using it for the SPA fallback would turn
+  the API's own 404 (`no_account`, `recipient_not_found`) into `index.html`. A viewer-request function
+  on the default behavior does the fallback instead.
+- **The ALB is not Terraform's:** the controller makes it, so `down` must delete the Ingress and wait
+  for the ALB before destroying the cluster (`scripts/down.sh`); ArgoCD's controller is scaled to 0
+  first, or it puts the Ingress back. `check-orphans.sh` already lists load balancers.
+- **First `up` with the ALB took 18m, and the first `account-migrate` pod timed out on Aurora**
+  (cold start); the Job's retry passed. Expect one `Error` pod right after `up`.
+- **CloudFront prefix list in a security group** uses ~55 of the 60 rule slots: nothing else goes
+  into `minibank-dev-alb`.
 - **SG as a badge:** Aurora allows 5432 from SG `db-clients`; ephemeral nodes attach the badge,
   so persistent never references ephemeral security groups. SGs are stateful; NACLs are not.
 
 ## Next steps
 
-1. **Lecturer demo 2026-12-17, from the Internet.** Order matters:
-   1. `minibank-infra` PR 1 (`edge`, `iam`, `ci-oidc`): `terraform apply` the three stacks in that
-      order `edge` → `iam` → `ci-oidc`, then merge.
-   2. `terraform output` in `edge`: put `origin_certificate_arn` and `alb_security_group_id` into
-      `minibank-gitops/services/edge/kustomization.yaml` (they are `REPLACE_…` now).
-   3. Merge `minibank-gitops` PR (add-ons, Ingress, signer config), then `minibank-infra` PR 2
-      (`eks`: Pod Identity + node rules, `down.sh` removes the ALB first), then the `minibank` PR
-      (its CI publishes the web app to S3 and a new signer image).
-   4. `up`, open <https://bank.andrewnguyen.cloud>, sign up two customers, transfer, `down`.
-   Fallback if it fails: `frontend/README.md` (port-forward). Start `up` 30 minutes early.
-2. After the demo: GitOps Bridge (AWS values are still typed by hand in the dev overlay, spec §9.2),
-   then `edge` (S3 + CloudFront) and `security` (PIN), which replaces the stand-in signer.
-3. **Open decision:** guardrail layer 6 — an SCP denying deletes of Aurora / Cognito / hosted zone /
+1. **The cluster may still be up: run `down` when you stop** (`gh workflow run down -R ducnghiaaa/minibank-infra`).
+2. **Browser test (not done yet):** open <https://bank.andrewnguyen.cloud>, sign up two customers (one in
+   a private window), transfer between them, check history. If it fails, look at the signer pod and the
+   `X-Transaction-Token` call first. Fallback for the demo: `frontend/README.md` (port-forward).
+3. **Lecturer demo 2026-12-17.** `up` 30 minutes early (it took 18m), rehearse once, record a backup video.
+4. Then the phase 1 leftovers, in this order: `security` (PIN + KMS, replaces the stand-in signer) →
+   `notification` → observability (Grafana Cloud) → baseline numbers (latency, throughput, cost).
+5. GitOps Bridge: the certificate ARN, ALB security group, VPC id and Aurora host are typed by hand
+   in `minibank-gitops` (spec §9.2).
+6. **Open decision:** guardrail layer 6 — an SCP denying deletes of Aurora / Cognito / hosted zone /
    KMS / state bucket to everyone except role `tf-apply`.
 
 ## Roadmap — left for phase 1 (~end of 12/2026)
 
-**Persistent infra:** `data` part 2 (KMS, Secrets for `security`) · `edge` (ACM, S3 SPA,
-CloudFront) · workload IAM roles · CI roles done.
-**Ephemeral infra:** `addons-iam` · `argocd-bootstrap` done.
-**GitOps:** add-ons, service manifests, DB bootstrap Job.
-**App:** merchant payments · `security` · `notification` · SPA publish in CI.
+**Persistent infra:** `data` part 2 (KMS, Secrets for `security`). `edge`, `iam`, CI roles done.
+**Ephemeral infra:** `argocd-bootstrap` done; Karpenter and Envoy Gateway left (ADR 0008 postponed Envoy).
+**GitOps:** ALB controller, external-dns, Ingress done; DB bootstrap Job, External Secrets left.
+**App:** merchant payments · `security` · `notification`. Web publish in CI done.
 **Infra CI / lifecycle:** tflint, trivy, Infracost, apply on merge, drift, Cost Anomaly Detection.
 **Observability:** Grafana Cloud + 4 alerts.
 

@@ -259,12 +259,12 @@ section[hidden] { display: none; }
           <!-- edge zone (global) -->
           <rect class="zone" x="10" y="10" width="270" height="540" rx="12"/>
           <text class="zone-label" x="24" y="32">EDGE · GLOBAL</text>
-          <g class="n todo"><rect x="30" y="250" width="100" height="44"/><text x="80" y="277" text-anchor="middle">Browser</text></g>
-          <g class="n todo"><rect x="160" y="240" width="110" height="64"/><text x="215" y="267" text-anchor="middle">CloudFront</text><text class="small" x="215" y="285" text-anchor="middle">bank.</text></g>
-          <g class="n todo"><rect x="160" y="70" width="110" height="64"/><text x="215" y="97" text-anchor="middle">S3 SPA</text><text class="small" x="215" y="115" text-anchor="middle">frontend</text></g>
+          <g class="n done"><rect x="30" y="250" width="100" height="44"/><text x="80" y="277" text-anchor="middle">Browser</text></g>
+          <g class="n done"><rect x="160" y="240" width="110" height="64"/><text x="215" y="267" text-anchor="middle">CloudFront</text><text class="small" x="215" y="285" text-anchor="middle">bank.</text></g>
+          <g class="n done"><rect x="160" y="70" width="110" height="64"/><text x="215" y="97" text-anchor="middle">S3 SPA</text><text class="small" x="215" y="115" text-anchor="middle">frontend</text></g>
           <g class="n done"><rect x="30" y="70" width="110" height="64"/><text x="85" y="97" text-anchor="middle">Cognito</text><text class="small" x="85" y="115" text-anchor="middle">auth.</text></g>
           <g class="n done"><rect x="30" y="440" width="110" height="64"/><text x="85" y="467" text-anchor="middle">Route 53</text><text class="small" x="85" y="485" text-anchor="middle">andrewnguyen.cloud</text></g>
-          <g class="n todo"><rect x="160" y="440" width="110" height="64"/><text x="215" y="467" text-anchor="middle">ACM certs</text><text class="small" x="215" y="485" text-anchor="middle">us-east-1 + SG</text></g>
+          <g class="n done"><rect x="160" y="440" width="110" height="64"/><text x="215" y="467" text-anchor="middle">ACM certs</text><text class="small" x="215" y="485" text-anchor="middle">us-east-1 + SG</text></g>
 
           <!-- VPC -->
           <rect class="vpc" x="300" y="10" width="470" height="540" rx="12"/>
@@ -276,15 +276,15 @@ section[hidden] { display: none; }
           <rect class="sub-done" x="312" y="404" width="446" height="136" rx="8"/>
           <text class="zone-label" x="322" y="422">DB SUBNETS · chỉ route local</text>
 
-          <g class="n todo"><rect x="330" y="74" width="120" height="60"/><text x="390" y="100" text-anchor="middle">NLB</text><text class="small" x="390" y="118" text-anchor="middle">origin.</text></g>
+          <g class="n done"><rect x="330" y="74" width="120" height="60"/><text x="390" y="100" text-anchor="middle">ALB</text><text class="small" x="390" y="118" text-anchor="middle">origin.</text></g>
           <g class="n done"><rect x="480" y="74" width="120" height="60"/><text x="540" y="100" text-anchor="middle">NAT fck-nat</text><text class="small" x="540" y="118" text-anchor="middle">ephemeral</text></g>
           <g class="n done"><rect x="630" y="74" width="116" height="60"/><text x="688" y="100" text-anchor="middle">IGW</text><text class="small" x="688" y="118" text-anchor="middle">+ S3 endpoint</text></g>
 
-          <g class="n todo"><rect x="330" y="190" width="120" height="56"/><text x="390" y="214" text-anchor="middle">Envoy Gateway</text><text class="small" x="390" y="232" text-anchor="middle">JWT, rate limit</text></g>
+          <g class="n todo"><rect x="330" y="190" width="120" height="56"/><text x="390" y="214" text-anchor="middle">Envoy Gateway</text><text class="small" x="390" y="232" text-anchor="middle">hoãn (ADR 0008)</text></g>
           <g class="n todo"><rect x="480" y="190" width="120" height="56"/><text x="540" y="214" text-anchor="middle">security</text><text class="small" x="540" y="232" text-anchor="middle">Go · PIN, token</text></g>
           <g class="n done"><rect x="630" y="190" width="116" height="56"/><text x="688" y="214" text-anchor="middle">account</text><text class="small" x="688" y="232" text-anchor="middle">Go · sổ cái</text></g>
           <g class="n todo"><rect x="630" y="262" width="116" height="56"/><text x="688" y="286" text-anchor="middle">notification</text><text class="small" x="688" y="304" text-anchor="middle">Go · WebSocket</text></g>
-          <g class="n todo"><rect x="330" y="262" width="270" height="56"/><text x="465" y="286" text-anchor="middle">ArgoCD · Karpenter · ESO · LB Controller</text><text class="small" x="465" y="304" text-anchor="middle">add-ons qua GitOps</text></g>
+          <g class="n todo"><rect x="330" y="262" width="270" height="56"/><text x="465" y="286" text-anchor="middle">ArgoCD · LB Controller · external-dns · Karpenter · ESO</text><text class="small" x="465" y="304" text-anchor="middle">add-ons qua GitOps</text></g>
           <g class="n done"><rect x="330" y="330" width="416" height="50"/><text x="538" y="352" text-anchor="middle">EKS · 1 node t4g.medium + Graviton Spot</text><text class="small" x="538" y="369" text-anchor="middle">bật khi làm, tắt lúc 01:00</text></g>
 
           <g class="n done"><rect x="430" y="444" width="210" height="76"/><text x="535" y="474" text-anchor="middle">Aurora PostgreSQL</text><text class="small" x="535" y="492" text-anchor="middle">Serverless v2 · 0–2 ACU</text><text class="small" x="535" y="508" text-anchor="middle">DB riêng mỗi service</text></g>
@@ -327,7 +327,7 @@ section[hidden] { display: none; }
             <li><i class="dot done"></i><span><code>identity</code> — Cognito</span></li>
             <li><i class="dot done"></i><span><code>data</code> — Aurora + SG db-clients (PR #7)</span></li>
             <li><i class="dot todo"></i><span><code>data</code> — KMS + Secrets cho <code>security</code></span></li>
-            <li><i class="dot todo"></i><span><code>edge</code> — ACM, S3, CloudFront</span></li>
+            <li><i class="dot done"></i><span><code>edge</code> — ACM, S3, CloudFront</span></li>
             <li><i class="dot todo"></i><span>IAM role cho workload, CI role</span></li>
           </ul>
         </div>
@@ -354,7 +354,7 @@ section[hidden] { display: none; }
             <li><i class="dot todo"></i><span><code>security</code> — PIN, token</span></li>
             <li><i class="dot todo"></i><span><code>notification</code> — WebSocket</span></li>
             <li><i class="dot done"></i><span><code>frontend</code> — đăng nhập, tổng quan, lịch sử (PR #13)</span></li>
-            <li><i class="dot todo"></i><span><code>frontend</code> — chuyển tiền + signer tạm (chờ merge, ADR 0007)</span></li>
+            <li><i class="dot done"></i><span><code>frontend</code> — chuyển tiền + signer tạm (ADR 0007), lên Internet qua ALB (ADR 0008)</span></li>
             <li><i class="dot done"></i><span>CI app — test, Trivy, push ECR, bump tag gitops</span></li>
             <li><i class="dot done"></i><span>GitOps — ArgoCD</span></li>
             <li><i class="dot todo"></i><span>Observability</span></li>
@@ -370,14 +370,14 @@ section[hidden] { display: none; }
       <p class="note">Mỗi việc mới sẽ có một bản xem trước như dưới đây. Bạn duyệt (hoặc sửa) trước, mình mới làm.</p>
       <div class="previews">
         <article class="preview">
-          <p class="tag">Demo giảng viên · 13/12</p>
-          <h2>Chuyển tiền trên web, chạy thật trên EKS <span class="chip">chờ merge · ADR 0007</span></h2>
+          <p class="tag">Demo giảng viên · 17/12</p>
+          <h2>Chuyển tiền trên web, chạy thật trên EKS <span class="chip">đã lên · ADR 0007, 0008</span></h2>
           <dl class="kv">
             <dt>Luồng</dt><dd>Nhập số tài khoản → hiện tên đã che → xác nhận (số tiền bằng chữ) → thành công. Mất mạng giữa chừng: <strong>Thử lại</strong> không trừ tiền hai lần</dd>
             <dt>Đã kiểm</dt><dd>Trên máy: bấm đúp và mất phản hồi đều chỉ trừ một lần</dd>
-            <dt>Chưa kiểm</dt><dd>Trên EKS: cần merge hai PR rồi <code>up</code></dd>
+            <dt>Trên EKS</dt><dd>Đã <code>up</code>: 6 app ArgoCD Synced/Healthy, ALB healthy, <code>/api/healthz</code> qua CloudFront trả 200. Chưa thử đăng ký + chuyển tiền bằng trình duyệt</dd>
             <dt>Đánh đổi</dt><dd>Signer tạm thay <code>security</code>, chưa hỏi PIN; chỉ gọi được trong cụm</dd>
-            <dt>Cách demo</dt><dd>Web chạy trên laptop, <code>port-forward</code> vào <code>account</code> và <code>signer</code></dd>
+            <dt>Cách demo</dt><dd>Mở <code>https://bank.andrewnguyen.cloud</code> từ Internet (<code>up</code> trước 30 phút, mất ~18 phút). Dự phòng: <code>port-forward</code></dd>
           </dl>
         </article>
         <article class="preview">
@@ -687,7 +687,7 @@ section[hidden] { display: none; }
     login: {
       title: 'Đăng nhập', svc: 'Cognito',
       api: 'Managed Login tại auth.andrewnguyen.cloud · OAuth2 code + PKCE',
-      rules: ['Đăng ký bắt buộc thuộc tính name', 'App nhận access token (JWT), không có session ở server', 'Envoy Gateway kiểm JWT trước khi tới service']
+      rules: ['Đăng ký bắt buộc thuộc tính name', 'App nhận access token (JWT), không có session ở server', 'Signer kiểm JWT trước khi ký token chuyển tiền (Envoy Gateway hoãn, ADR 0008)']
     },
     home: {
       title: 'Trang chủ', svc: 'account',
