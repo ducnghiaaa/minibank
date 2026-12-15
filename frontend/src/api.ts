@@ -73,9 +73,12 @@ export type Receipt = { transaction_id: number; created_at: string; balance_afte
 
 // Safe to call again with the same order: the key makes the server move the money only once.
 export async function transfer({ to, amount, note, key }: Order): Promise<Receipt> {
-  // stand-in signer until the security service checks a PIN (ADR 0007)
+  // stand-in signer until the security service checks a PIN (ADR 0007, 0008); it signs for the
+  // customer in the token, whatever `sub` says
   const query = new URLSearchParams({ sub: getSub(), to, amount: String(amount), key });
-  const signed = await fetch(`/signer/txn-token?${query}`);
+  const signed = await fetch(`/signer/txn-token?${query}`, { headers: { Authorization: `Bearer ${getToken()}` } });
+  // an expired session is refused here too
+  if (signed.status === 401) dropSession();
   // a signer failure says nothing about an earlier attempt: not an ApiError, so the screen offers a retry
   if (!signed.ok) throw new Error(`signer: ${signed.status}`);
 
