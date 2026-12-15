@@ -30,6 +30,12 @@ kubectl -n minibank port-forward svc/account 8080:80
 kubectl -n minibank port-forward svc/signer 9000:80   # in another terminal
 ```
 
+## Public site
+
+After a merge to `main`, CI builds the app and copies it to the S3 bucket behind
+<https://bank.andrewnguyen.cloud> (job `site`, ADR 0008). It works only while the cluster is up:
+`/api/*` and `/signer/*` go to the load balancer that `up` creates.
+
 ## Build
 
 ```sh

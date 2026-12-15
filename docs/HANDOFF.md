@@ -24,6 +24,7 @@ _Last updated: 2026-12-13_
 | Auto-down | **Done 2026-12-13** (infra PR #17) — GitHub cron 01:00 + EventBridge Scheduler → CodeBuild 02:00; CodeBuild tested once. ADR 0006 |
 | App — `frontend` | Sign-in, overview, history merged (PR #13). Transfer screen: branch `ui-transfer`, tested locally. Not hosted yet (S3 + CloudFront later) |
 | Stand-in signer | Written, not merged: `cmd/devtoken` with `TXN_ONLY` in the cluster instead of `security`, no PIN. ADR 0007 |
+| Front door (ADR 0008) | **Written 2026-12-15, not applied**: CloudFront + S3 + ALB, `edge` stack, add-ons in gitops, signer checks the Cognito token. Not proven on a live cluster |
 | App — merchant payments, `security`, `notification` | Not started |
 
 **Running cost:** nothing billed per hour (checked after the `down` workflow, 2026-12-10 15:00).
@@ -169,9 +170,16 @@ Libraries: pgx v5.12.0, goose v3.29.0, golang-jwt v5.3.1, keyfunc v3.9.1, AWS SD
 
 ## Next steps
 
-1. **Lecturer demo (~2026-12-16).** Merge the gitops `signer` PR **first**, then the `minibank` PR
-   (its CI writes the signer image tag into that overlay). Then `up`, port-forward `account` and
-   `signer` (`frontend/README.md`), rehearse, record a backup video. Start `up` 30 minutes early.
+1. **Lecturer demo 2026-12-17, from the Internet.** Order matters:
+   1. `minibank-infra` PR 1 (`edge`, `iam`, `ci-oidc`): `terraform apply` the three stacks in that
+      order `edge` → `iam` → `ci-oidc`, then merge.
+   2. `terraform output` in `edge`: put `origin_certificate_arn` and `alb_security_group_id` into
+      `minibank-gitops/services/edge/kustomization.yaml` (they are `REPLACE_…` now).
+   3. Merge `minibank-gitops` PR (add-ons, Ingress, signer config), then `minibank-infra` PR 2
+      (`eks`: Pod Identity + node rules, `down.sh` removes the ALB first), then the `minibank` PR
+      (its CI publishes the web app to S3 and a new signer image).
+   4. `up`, open <https://bank.andrewnguyen.cloud>, sign up two customers, transfer, `down`.
+   Fallback if it fails: `frontend/README.md` (port-forward). Start `up` 30 minutes early.
 2. After the demo: GitOps Bridge (AWS values are still typed by hand in the dev overlay, spec §9.2),
    then `edge` (S3 + CloudFront) and `security` (PIN), which replaces the stand-in signer.
 3. **Open decision:** guardrail layer 6 — an SCP denying deletes of Aurora / Cognito / hosted zone /

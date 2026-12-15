@@ -1,9 +1,10 @@
 // Command devtoken is a fake login and PIN server. It stands in for Cognito (access tokens,
 // RS256) and for the security service (transaction tokens, ES256), with the same claims both use.
-// It asks for no password or PIN, so never expose it.
+// It asks for no password or PIN. Locally it does both jobs and trusts any caller.
 //
-// Locally it does both jobs. In the cluster, until the security service exists, it runs with
-// TXN_ONLY=true: transaction tokens only, reachable inside the cluster only (ADR 0007).
+// In the cluster, until the security service exists, it runs with TXN_ONLY=true (transaction
+// tokens only) and AUTH_ISSUER + AUTH_JWKS_URL: a caller needs a valid access token and gets a
+// transaction token for that customer only (ADR 0007, 0008).
 //
 //	GET /.well-known/jwks.json                     Cognito-like keys
 //	GET /token?sub=user-1&name=Nguyen+Van+An       access token
@@ -13,6 +14,7 @@
 package main
 
 import (
+	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -25,9 +27,13 @@ import (
 	"net/http"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 
+	"github.com/MicahParks/keyfunc/v3"
 	"github.com/golang-jwt/jwt/v5"
+
+	"github.com/ducnghiaaa/minibank/internal/platform/auth"
 )
 
 func main() {
@@ -36,11 +42,26 @@ func main() {
 		issuer = "http://localhost:9000"
 	}
 	txnOnly := os.Getenv("TXN_ONLY") == "true"
-	log.Printf("devtoken: issuer %s, txn only %t, listening on :9000", issuer, txnOnly)
-	log.Fatal(http.ListenAndServe(":9000", newMux(issuer, txnOnly)))
+
+	var user *auth.Verifier
+	if jwksURL := os.Getenv("AUTH_JWKS_URL"); jwksURL != "" {
+		authIssuer := os.Getenv("AUTH_ISSUER")
+		if authIssuer == "" {
+			log.Fatal("AUTH_ISSUER is required with AUTH_JWKS_URL")
+		}
+		jwks, err := keyfunc.NewDefaultCtx(context.Background(), []string{jwksURL})
+		if err != nil {
+			log.Fatal(err)
+		}
+		user = &auth.Verifier{Issuer: authIssuer, Keyfunc: jwks.Keyfunc}
+	}
+
+	log.Printf("devtoken: issuer %s, txn only %t, checks customer token %t, listening on :9000", issuer, txnOnly, user != nil)
+	log.Fatal(http.ListenAndServe(":9000", newMux(issuer, txnOnly, user)))
 }
 
-func newMux(issuer string, txnOnly bool) *http.ServeMux {
+// user, when set, makes /txn-token require a customer's access token and ignore ?sub.
+func newMux(issuer string, txnOnly bool, user *auth.Verifier) *http.ServeMux {
 	// new keys and key ids on each start: an unknown id makes account fetch the JWKS again
 	accessKID, txnKID := "devtoken-access-"+randomID()[:8], "devtoken-txn-"+randomID()[:8]
 	rsaKey, err := rsa.GenerateKey(rand.Reader, 2048)
@@ -89,8 +110,22 @@ func newMux(issuer string, txnOnly bool) *http.ServeMux {
 
 	mux.HandleFunc("GET /txn-token", func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
+		sub := q.Get("sub")
+		if user != nil {
+			raw, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+			if !ok {
+				http.Error(w, "missing bearer token", http.StatusUnauthorized)
+				return
+			}
+			c, err := user.Verify(raw)
+			if err != nil {
+				http.Error(w, "invalid token", http.StatusUnauthorized)
+				return
+			}
+			sub = c.Sub
+		}
 		amount, err := strconv.ParseInt(q.Get("amount"), 10, 64)
-		if q.Get("sub") == "" || q.Get("to") == "" || q.Get("key") == "" || err != nil {
+		if sub == "" || q.Get("to") == "" || q.Get("key") == "" || err != nil {
 			http.Error(w, "sub, to, amount and key are required", http.StatusBadRequest)
 			return
 		}
@@ -100,7 +135,7 @@ func newMux(issuer string, txnOnly bool) *http.ServeMux {
 		}
 		now := time.Now()
 		writeToken(w, jwt.SigningMethodES256, txnKID, ecKey, jwt.MapClaims{
-			"iss": issuer + "/security", "aud": "account", "sub": q.Get("sub"), "jti": randomID(),
+			"iss": issuer + "/security", "aud": "account", "sub": sub, "jti": randomID(),
 			"iat": now.Unix(), "exp": now.Add(60 * time.Second).Unix(),
 			"txn": map[string]any{"type": typ, "to_account": q.Get("to"), "amount": amount, "idempotency_key": q.Get("key")},
 		})

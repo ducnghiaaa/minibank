@@ -24,6 +24,10 @@ Phương án B. Signer chạy với `TXN_ONLY=true` (không phát login token), 
 có đường vào từ Internet; máy demo gọi qua `kubectl port-forward`. Image nằm ở ECR
 `minibank/security`.
 
+> **Cập nhật 2026-12-15 (ADR 0008):** để web công khai gọi được, signer nay kiểm access token
+> Cognito và chỉ ký cho đúng `sub` trong token. Dòng "chỉ gọi được trong cụm" bên dưới không còn
+> đúng; rủi ro thực tế vẫn là chưa có PIN.
+
 ## Rủi ro chấp nhận
 
 - Ai gọi được signer đều xin được token cho bất kỳ `sub` nào. Muốn chuyển tiền vẫn cần access
