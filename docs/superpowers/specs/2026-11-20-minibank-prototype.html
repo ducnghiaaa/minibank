@@ -281,7 +281,7 @@ section[hidden] { display: none; }
           <g class="n done"><rect x="630" y="74" width="116" height="60"/><text x="688" y="100" text-anchor="middle">IGW</text><text class="small" x="688" y="118" text-anchor="middle">+ S3 endpoint</text></g>
 
           <g class="n todo"><rect x="330" y="190" width="120" height="56"/><text x="390" y="214" text-anchor="middle">Envoy Gateway</text><text class="small" x="390" y="232" text-anchor="middle">hoãn (ADR 0008)</text></g>
-          <g class="n todo"><rect x="480" y="190" width="120" height="56"/><text x="540" y="214" text-anchor="middle">security</text><text class="small" x="540" y="232" text-anchor="middle">Go · PIN, token</text></g>
+          <g class="n done"><rect x="480" y="190" width="120" height="56"/><text x="540" y="214" text-anchor="middle">security</text><text class="small" x="540" y="232" text-anchor="middle">Go · PIN, token</text></g>
           <g class="n done"><rect x="630" y="190" width="116" height="56"/><text x="688" y="214" text-anchor="middle">account</text><text class="small" x="688" y="232" text-anchor="middle">Go · sổ cái</text></g>
           <g class="n todo"><rect x="630" y="262" width="116" height="56"/><text x="688" y="286" text-anchor="middle">notification</text><text class="small" x="688" y="304" text-anchor="middle">Go · WebSocket</text></g>
           <g class="n todo"><rect x="330" y="262" width="270" height="56"/><text x="465" y="286" text-anchor="middle">ArgoCD · LB Controller · external-dns · Karpenter · ESO</text><text class="small" x="465" y="304" text-anchor="middle">add-ons qua GitOps</text></g>
@@ -351,7 +351,7 @@ section[hidden] { display: none; }
             <li><i class="dot done"></i><span><code>account</code> sẵn sàng cho AWS — IAM DB auth, chờ Aurora thức, tên từ userInfo (PR #6)</span></li>
             <li><i class="dot todo"></i><span><code>account</code> — thanh toán merchant (hoãn tới khi chạy trên cụm)</span></li>
             <li><i class="dot done"></i><span><code>account</code> chạy trên EKS với Cognito + Aurora thật</span></li>
-            <li><i class="dot todo"></i><span><code>security</code> — PIN, token</span></li>
+            <li><i class="dot done"></i><span><code>security</code> — PIN, token (ADR 0009); còn đổi/quên PIN, xoay khoá</span></li>
             <li><i class="dot todo"></i><span><code>notification</code> — WebSocket</span></li>
             <li><i class="dot done"></i><span><code>frontend</code> — đăng nhập, tổng quan, lịch sử (PR #13)</span></li>
             <li><i class="dot done"></i><span><code>frontend</code> — chuyển tiền + signer tạm (ADR 0007), lên Internet qua ALB (ADR 0008)</span></li>
@@ -371,13 +371,13 @@ section[hidden] { display: none; }
       <div class="previews">
         <article class="preview">
           <p class="tag">Demo giảng viên · 17/12</p>
-          <h2>Chuyển tiền trên web, chạy thật trên EKS <span class="chip">đã lên · ADR 0007, 0008</span></h2>
+          <h2>Chuyển tiền trên web, chạy thật trên EKS <span class="chip">đã lên · ADR 0008, 0009</span></h2>
           <dl class="kv">
-            <dt>Luồng</dt><dd>Nhập số tài khoản → hiện tên đã che → xác nhận (số tiền bằng chữ) → thành công. Mất mạng giữa chừng: <strong>Thử lại</strong> không trừ tiền hai lần</dd>
-            <dt>Đã kiểm</dt><dd>Trên máy: bấm đúp và mất phản hồi đều chỉ trừ một lần</dd>
-            <dt>Trên EKS</dt><dd>Đã <code>up</code>: 6 app ArgoCD Synced/Healthy, ALB healthy, <code>/api/healthz</code> qua CloudFront trả 200. Chưa thử đăng ký + chuyển tiền bằng trình duyệt</dd>
-            <dt>Đánh đổi</dt><dd>Signer tạm thay <code>security</code>, chưa hỏi PIN; chỉ gọi được trong cụm</dd>
-            <dt>Cách demo</dt><dd>Mở <code>https://bank.andrewnguyen.cloud</code> từ Internet (<code>up</code> trước 30 phút, mất ~18 phút). Dự phòng: <code>port-forward</code></dd>
+            <dt>Luồng</dt><dd>Nhập số tài khoản → hiện tên đầy đủ → xác nhận (số tiền bằng chữ) + nhập PIN → thành công. Lần đầu phải đặt PIN; sai 5 lần khoá 15 phút. Mất mạng giữa chừng: <strong>Thử lại</strong> không trừ tiền hai lần</dd>
+            <dt>Đã kiểm</dt><dd>Trên máy: đặt PIN, sai PIN, khoá, bấm đúp, mất phản hồi</dd>
+            <dt>Trên EKS</dt><dd>16/12: 6 app ArgoCD Synced/Healthy, KMS thật; đã thử trên web công khai: OK</dd>
+            <dt>Đánh đổi</dt><dd>Chưa có đổi/quên PIN và xoay khoá; tra cứu tên chưa có rate limit</dd>
+            <dt>Cách demo</dt><dd>Mở <code>https://bank.andrewnguyen.cloud</code> từ Internet (<code>up</code> trước 30 phút, mất ~18 phút). Sau <code>up</code> chuyển thử một giao dịch</dd>
           </dl>
         </article>
         <article class="preview">
