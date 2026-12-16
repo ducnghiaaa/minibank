@@ -1,6 +1,7 @@
 # 0007. Signer tạm trong cụm, thay cho service `security`
 
 - **Ngày:** 2026-12-13
+- **Đã được thay bằng ADR 0009 (2026-12-16).**
 - **Trạng thái:** Đã chốt **[user]** (chọn để kịp demo giảng viên)
 - **Domain SAA-C03:** 1 — Design Secure Architectures
 - **Spec:** app design §6.3

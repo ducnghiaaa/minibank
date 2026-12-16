@@ -293,7 +293,7 @@ section[hidden] { display: none; }
           <rect class="zone" x="790" y="10" width="180" height="540" rx="12"/>
           <text class="zone-label" x="804" y="32">DỊCH VỤ VÙNG</text>
           <g class="n done"><rect x="805" y="50" width="150" height="56"/><text x="880" y="74" text-anchor="middle">ECR</text><text class="small" x="880" y="92" text-anchor="middle">image mỗi service</text></g>
-          <g class="n todo"><rect x="805" y="122" width="150" height="56"/><text x="880" y="146" text-anchor="middle">KMS</text><text class="small" x="880" y="164" text-anchor="middle">khoá ký + pepper</text></g>
+          <g class="n done"><rect x="805" y="122" width="150" height="56"/><text x="880" y="146" text-anchor="middle">KMS</text><text class="small" x="880" y="164" text-anchor="middle">khoá ký + pepper</text></g>
           <g class="n done"><rect x="805" y="194" width="150" height="56"/><text x="880" y="218" text-anchor="middle">SNS → SQS</text><text class="small" x="880" y="236" text-anchor="middle">transactions + DLQ</text></g>
           <g class="n todo"><rect x="805" y="266" width="150" height="56"/><text x="880" y="290" text-anchor="middle">Secrets Manager</text><text class="small" x="880" y="308" text-anchor="middle">qua External Secrets</text></g>
           <g class="n done"><rect x="805" y="338" width="150" height="56"/><text x="880" y="362" text-anchor="middle">CI OIDC roles</text><text class="small" x="880" y="380" text-anchor="middle">tf-plan, apply, app-ci</text></g>
@@ -326,7 +326,7 @@ section[hidden] { display: none; }
             <li><i class="dot done"></i><span><code>messaging</code> — SNS/SQS</span></li>
             <li><i class="dot done"></i><span><code>identity</code> — Cognito</span></li>
             <li><i class="dot done"></i><span><code>data</code> — Aurora + SG db-clients (PR #7)</span></li>
-            <li><i class="dot todo"></i><span><code>data</code> — KMS + Secrets cho <code>security</code></span></li>
+            <li><i class="dot done"></i><span><code>data</code> — 2 KMS key cho <code>security</code> (pepper HMAC, ký ES256)</span></li>
             <li><i class="dot done"></i><span><code>edge</code> — ACM, S3, CloudFront</span></li>
             <li><i class="dot todo"></i><span>IAM role cho workload, CI role</span></li>
           </ul>

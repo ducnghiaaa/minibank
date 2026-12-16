@@ -6,3 +6,7 @@ services:
       AUTH_ISSUER: https://cognito-idp.ap-southeast-1.amazonaws.com/ap-southeast-1_Nt248wQyb
       AUTH_JWKS_URL: https://cognito-idp.ap-southeast-1.amazonaws.com/ap-southeast-1_Nt248wQyb/.well-known/jwks.json
       AUTH_USERINFO_URL: https://minibank-andrewnguyen.auth.ap-southeast-1.amazoncognito.com/oauth2/userInfo
+  security:
+    environment:
+      AUTH_ISSUER: https://cognito-idp.ap-southeast-1.amazonaws.com/ap-southeast-1_Nt248wQyb
+      AUTH_JWKS_URL: https://cognito-idp.ap-southeast-1.amazonaws.com/ap-southeast-1_Nt248wQyb/.well-known/jwks.json

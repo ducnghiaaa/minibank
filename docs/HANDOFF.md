@@ -3,7 +3,7 @@
 Where the project is and what to do next. Update this file at the end of each work session.
 Public repo: no secrets here.
 
-_Last updated: 2026-12-15_
+_Last updated: 2026-12-16_
 
 ## Status
 
@@ -26,7 +26,9 @@ _Last updated: 2026-12-15_
 | Stand-in signer | **Done 2026-12-15** — `cmd/devtoken` with `TXN_ONLY` instead of `security`; checks the Cognito token, signs only for that customer; no PIN. ADR 0007, 0008 |
 | Front door (ADR 0008) | **Up and checked from outside 2026-12-15** — CloudFront + S3 + ALB; `edge` stack (infra #18), add-ons + Ingress (gitops #4), cluster side (infra #19). From the Internet: `/api/healthz` 200, `/api/accounts/me` and `/signer/txn-token` 401 without token, the ALB does not answer when called directly, targets healthy. **Not yet done: sign up, log in and transfer in the browser** |
 | Phase 1 report | `docs/thesis/tien-do-dot-1.md` + `so-do-dot-1.png` (for the lecturer, 2026-12-14) |
-| App — merchant payments, `security`, `notification` | Not started |
+| App — `security` | **Code done 2026-12-16, not merged.** Service, CI matrix (replaces `signer`), compose with `SOFT_KMS`, web PIN screens, gitops manifests, ADR 0009. Tested locally in a browser (desktop + mobile): set PIN, wrong PIN, lock, double click, lost answer + retry. **Not tested on the cluster / real KMS** |
+| App — recipient name | Full name is now shown (no masking) — user decision 2026-12-15; uncommitted. Risk to write in ADR 0009: a logged-in user can look names up by account number, no rate limit yet |
+| App — merchant payments, `notification` | Not started |
 
 **Running cost:** nothing billed per hour (checked after the `down` workflow, 2026-12-10 15:00).
 `up` / `down`: `gh workflow run up|down` in `minibank-infra`. Auto-down at 01:00 and 02:00 if you forget.
@@ -77,8 +79,8 @@ workload/dev/persistent/network      VPC module 6.7.3, S3 gateway endpoint
 workload/dev/persistent/registry     ECR repos + lifecycle (plain resources)
 workload/dev/persistent/messaging    SNS → SQS + DLQ, queue policy Service sns + SourceArn
 workload/dev/persistent/identity     Cognito pool (Essentials), web + e2e-test clients, Managed Login v2
-workload/dev/persistent/data         Aurora Serverless v2, SG aurora + SG db-clients (badge)
-workload/dev/persistent/iam          roles: account, lb-controller, external-dns (Pod Identity)
+workload/dev/persistent/data         Aurora Serverless v2, SG aurora + SG db-clients (badge), KMS `pin-pepper` (HMAC) + `txn-signing` (ES256), applied 2026-12-15
+workload/dev/persistent/iam          roles: account, security, lb-controller, external-dns (Pod Identity)
 workload/dev/persistent/auto-down    EventBridge Scheduler + CodeBuild, nightly safety net
 workload/dev/persistent/edge         2 ACM certs, S3 web bucket, CloudFront (2 functions), ALB security group, DNS
 workload/dev/ephemeral/argocd-bootstrap  ArgoCD 3.6.3 (chart 10.20.0), repo credential (write-only), root app
@@ -182,27 +184,28 @@ Libraries: pgx v5.12.0, goose v3.29.0, golang-jwt v5.3.1, keyfunc v3.9.1, AWS SD
   into `minibank-dev-alb`.
 - **SG as a badge:** Aurora allows 5432 from SG `db-clients`; ephemeral nodes attach the badge,
   so persistent never references ephemeral security groups. SGs are stateful; NACLs are not.
+- 2026-12-15: Go DB tests **skip silently** when `TEST_DATABASE_URL` is unset, so `go test` printed `ok` while my history test had a wrong name. Start Postgres (`docker compose -p minibank up -d postgres`, Docker Desktop must be running) and export `TEST_DATABASE_URL=postgres://minibank:local-only@localhost:5432/account?sslmode=disable`.
+- 2026-12-15: a KMS ECDSA signature is DER with variable length; a JWT needs fixed 64 bytes R‖S. Covered by a test with short R.
 
 ## Next steps
 
-1. **The cluster may still be up: run `down` when you stop** (`gh workflow run down -R ducnghiaaa/minibank-infra`).
-2. **Browser test (not done yet):** open <https://bank.andrewnguyen.cloud>, sign up two customers (one in
-   a private window), transfer between them, check history. If it fails, look at the signer pod and the
-   `X-Transaction-Token` call first. Fallback for the demo: `frontend/README.md` (port-forward).
-3. **Lecturer demo 2026-12-17.** `up` 30 minutes early (it took 18m), rehearse once, record a backup video.
-4. Then the phase 1 leftovers, in this order: `security` (PIN + KMS, replaces the stand-in signer) →
-   `notification` → observability (Grafana Cloud) → baseline numbers (latency, throughput, cost).
-5. GitOps Bridge: the certificate ARN, ALB security group, VPC id and Aurora host are typed by hand
-   in `minibank-gitops` (spec §9.2).
-6. **Open decision:** guardrail layer 6 — an SCP denying deletes of Aurora / Cognito / hosted zone /
-   KMS / state bucket to everyone except role `tf-apply`.
+1. `aws sso login`, put the two KMS key ARNs into `minibank-gitops/services/security/overlays/dev/configmap.yaml`
+   (`REPLACE_WITH_*`).
+2. Merge, in this order, **with the cluster down**: infra PR (KMS/role/Pod Identity) → gitops PR → app PR.
+   The app merge publishes the web at once and CI bumps the `security` tag (`pending` until then).
+3. `up`, then once: run `services/security/db-bootstrap.sql` (gitops) as `minibank_admin`; restart the
+   `security-migrate` sync if it failed. Then browser test: sign up two customers, set PIN, transfer.
+4. **Demo 2026-12-17.** If `security` does not work on the cluster: revert **both** the gitops PR and the
+   app PR (the web must go back too), then `up` again. Record a backup video.
+5. After the demo: change / forgot PIN, key and pepper rotation, `notification`, observability, baseline.
+6. Open: SCP guardrail layer 6; GitOps Bridge for hand-typed ARNs and ids.
 
 ## Roadmap — left for phase 1 (~end of 12/2026)
 
-**Persistent infra:** `data` part 2 (KMS, Secrets for `security`). `edge`, `iam`, CI roles done.
+**Persistent infra:** KMS keys, `edge`, `iam`, CI roles done.
 **Ephemeral infra:** `argocd-bootstrap` done; Karpenter and Envoy Gateway left (ADR 0008 postponed Envoy).
 **GitOps:** ALB controller, external-dns, Ingress done; DB bootstrap Job, External Secrets left.
-**App:** merchant payments · `security` · `notification`. Web publish in CI done.
+**App:** `security` in progress · merchant payments · `notification`. Web publish in CI done.
 **Infra CI / lifecycle:** tflint, trivy, Infracost, apply on merge, drift, Cost Anomaly Detection.
 **Observability:** Grafana Cloud + 4 alerts.
 

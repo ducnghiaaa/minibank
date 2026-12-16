@@ -33,10 +33,11 @@ type Account struct {
 // ErrNotFound means no active customer account has that number.
 var ErrNotFound = errors.New("account not found")
 
-// Recipient is what a sender may see before confirming a transfer: never the full name.
+// Recipient is what a sender sees before confirming a transfer. The full name is shown on purpose:
+// the sender confirms number and name together before money moves (ADR 0009).
 type Recipient struct {
-	Number     string `json:"number"`
-	MaskedName string `json:"masked_name"`
+	Number string `json:"number"`
+	Name   string `json:"name"`
 }
 
 // NameSource finds a customer's name from their access token (Cognito userInfo).
@@ -93,31 +94,7 @@ func (s Service) Lookup(ctx context.Context, number string) (Recipient, error) {
 	if err != nil {
 		return Recipient{}, err
 	}
-	return Recipient{Number: number, MaskedName: MaskName(name)}, nil
-}
-
-// MaskName keeps the family name and initials: "NGUYEN VAN AN" → "NGUYEN V. A".
-// Enough to spot a wrong recipient, not enough to learn someone's full name.
-func MaskName(name string) string {
-	words := strings.Fields(name)
-	switch len(words) {
-	case 0:
-		return ""
-	case 1:
-		return firstLetter(words[0])
-	}
-	out := []string{words[0]}
-	for _, w := range words[1 : len(words)-1] {
-		out = append(out, firstLetter(w)+".")
-	}
-	return strings.Join(append(out, firstLetter(words[len(words)-1])), " ")
-}
-
-func firstLetter(w string) string {
-	for _, r := range w {
-		return string(r)
-	}
-	return ""
+	return Recipient{Number: number, Name: name}, nil
 }
 
 func (s Service) get(ctx context.Context, sub string) (Account, error) {

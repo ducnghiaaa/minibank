@@ -1,8 +1,9 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { ApiError, lookup, transfer, type Order, type Receipt } from "../api";
+import { ApiError, lookup, PinError, transfer, type Order, type Receipt } from "../api";
 import { Network } from "../components";
 import { accountNumber, dateTime, initials, money, moneyWords, recentRecipients } from "../format";
 import { Icon } from "../icons";
+import { PinField, pinMessage, SetPin } from "../pin";
 import type { OverviewData } from "./Overview";
 
 // the server enforces both limits; checking here too just answers sooner
@@ -22,16 +23,20 @@ const OTHER_REFUSAL = { field: "form", text: "Chưa chuyển được. Vui lòng
 type Step =
   | { name: "edit"; refusal?: (typeof REFUSALS)[string] }
   // unknown: an attempt was sent but no answer came back, so the money may or may not have moved
-  | { name: "confirm"; order: Order; busy: boolean; unknown: boolean }
+  | { name: "confirm"; order: Order; busy: boolean; unknown: boolean; pinError?: string }
   | { name: "done"; order: Order; receipt: Receipt };
 
 export function Transfer({ data, to: prefill, onDone }: { data: OverviewData; to: string; onDone: () => void }) {
-  const { account, month } = data;
+  const { account, month, pinSet } = data;
   const [to, setTo] = useState(prefill);
   const [amount, setAmount] = useState(0);
   const [note, setNote] = useState("");
   const [step, setStep] = useState<Step>({ name: "edit" });
   const recipient = useRecipient(to, account.number);
+  // kept only while this order is on screen, so "Thử lại" can sign again
+  const [pin, setPin] = useState("");
+  // unknown (undefined) shows the form: the server still refuses without a PIN
+  const [needPin, setNeedPin] = useState(pinSet === false);
 
   const refusal = step.name === "edit" ? step.refusal : undefined;
   const amountError =
@@ -53,16 +58,27 @@ export function Transfer({ data, to: prefill, onDone }: { data: OverviewData; to
     if (!ready) return;
     // one key per confirmed order: retries reuse it
     const order = { to, amount, note: note.trim(), key: crypto.randomUUID() };
+    setPin("");
     setStep({ name: "confirm", order, busy: false, unknown: false });
   };
 
   const send = async (order: Order, unknown: boolean) => {
     setStep({ name: "confirm", order, busy: true, unknown });
     try {
-      const receipt = await transfer(order);
+      const receipt = await transfer(order, pin);
+      setPin("");
       setStep({ name: "done", order, receipt });
       onDone();
     } catch (err) {
+      if (err instanceof PinError) {
+        if (err.code === "pin_not_set" && !unknown) {
+          setNeedPin(true);
+          return edit();
+        }
+        // no token was signed; `unknown` stays as it was, since an earlier attempt may have paid
+        setPin("");
+        return setStep({ name: "confirm", order, busy: false, unknown, pinError: pinMessage(err) });
+      }
       // only a 4xx from the server proves that nothing moved
       if (err instanceof ApiError && err.status >= 400 && err.status < 500) {
         setStep({ name: "edit", refusal: REFUSALS[err.code] ?? OTHER_REFUSAL });
@@ -91,6 +107,14 @@ export function Transfer({ data, to: prefill, onDone }: { data: OverviewData; to
         </p>
       </header>
       <div className="grid">
+        {needPin ? (
+          <SetPin
+            onDone={() => {
+              setNeedPin(false);
+              onDone();
+            }}
+          />
+        ) : (
         <form className="card form" onSubmit={review}>
           <label className={`field ${toError ? "bad" : ""}`}>
             <span>Số tài khoản người nhận</span>
@@ -152,6 +176,7 @@ export function Transfer({ data, to: prefill, onDone }: { data: OverviewData; to
             Tiếp tục
           </button>
         </form>
+        )}
         <div className="stack">
           <section className="card only-wide">
             <h3>Từ tài khoản</h3>
@@ -198,6 +223,8 @@ export function Transfer({ data, to: prefill, onDone }: { data: OverviewData; to
                 <Details order={step.order} name={recipient.name} />
                 <Row label="Phí" value="Miễn phí" />
               </dl>
+              <PinField label="PIN giao dịch" value={pin} onChange={setPin} />
+              {step.pinError && <p className="hint bad">{step.pinError}</p>}
               {step.unknown && !step.busy && (
                 <p>
                   Chưa nhận được kết quả.
@@ -216,7 +243,7 @@ export function Transfer({ data, to: prefill, onDone }: { data: OverviewData; to
                     Quay lại
                   </button>
                 )}
-                <button className="btn" disabled={step.busy} onClick={() => send(step.order, step.unknown)}>
+                <button className="btn" disabled={step.busy || pin.length !== 6} onClick={() => send(step.order, step.unknown)}>
                   {step.busy ? "Đang chuyển…" : step.unknown ? "Thử lại" : "Xác nhận"}
                 </button>
               </div>
@@ -258,7 +285,7 @@ export function Transfer({ data, to: prefill, onDone }: { data: OverviewData; to
   );
 }
 
-// looks up the masked name as soon as the number is complete
+// looks up the recipient name as soon as the number is complete
 function useRecipient(number: string, own: string) {
   const [found, setFound] = useState({ number: "", name: "", error: "" });
   const complete = number.length === 10 && number !== own;

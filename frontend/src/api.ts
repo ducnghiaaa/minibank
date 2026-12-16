@@ -1,4 +1,4 @@
-import { dropSession, getSub, getToken } from "./auth";
+import { dropSession, getToken } from "./auth";
 
 export type Account = { number: string; display_name: string; balance: number };
 
@@ -64,23 +64,59 @@ export async function lookup(number: string): Promise<string> {
     headers: { Authorization: `Bearer ${getToken()}` },
   });
   if (!res.ok) throw await failure(res);
-  return ((await res.json()) as { masked_name: string }).masked_name;
+  return ((await res.json()) as { name: string }).name;
 }
 
 export type Order = { to: string; amount: number; note: string; key: string };
 
 export type Receipt = { transaction_id: number; created_at: string; balance_after: number };
 
+// the security service is reached under /signer (CloudFront strips the prefix)
+const security = (path: string, init?: RequestInit) =>
+  fetch(`/signer${path}`, {
+    ...init,
+    headers: { Authorization: `Bearer ${getToken()}`, "Content-Type": "application/json" },
+  });
+
+// a refusal from the security service: nothing was signed, so this attempt moved no money
+export class PinError extends Error {
+  constructor(
+    readonly code: string,
+    readonly remaining?: number,
+    readonly lockedUntil?: string,
+  ) {
+    super(code);
+  }
+}
+
+async function pinFailure(res: Response): Promise<Error> {
+  if (res.status === 401) dropSession();
+  const body = (await res.json().catch(() => ({}))) as { error?: string; remaining?: number; locked_until?: string };
+  // a server fault says nothing about an earlier attempt: a plain Error, so the screen offers a retry
+  if (res.status >= 500 || !body.error) return new Error(`security: ${res.status}`);
+  return new PinError(body.error, body.remaining, body.locked_until);
+}
+
+export async function getPinSet(): Promise<boolean> {
+  const res = await security("/pin");
+  if (!res.ok) throw await pinFailure(res);
+  return ((await res.json()) as { set: boolean }).set;
+}
+
+export async function createPin(pin: string): Promise<void> {
+  const res = await security("/pin", { method: "PUT", body: JSON.stringify({ pin }) });
+  if (!res.ok) throw await pinFailure(res);
+}
+
 // Safe to call again with the same order: the key makes the server move the money only once.
-export async function transfer({ to, amount, note, key }: Order): Promise<Receipt> {
-  // stand-in signer until the security service checks a PIN (ADR 0007, 0008); it signs for the
-  // customer in the token, whatever `sub` says
-  const query = new URLSearchParams({ sub: getSub(), to, amount: String(amount), key });
-  const signed = await fetch(`/signer/txn-token?${query}`, { headers: { Authorization: `Bearer ${getToken()}` } });
-  // an expired session is refused here too
-  if (signed.status === 401) dropSession();
-  // a signer failure says nothing about an earlier attempt: not an ApiError, so the screen offers a retry
-  if (!signed.ok) throw new Error(`signer: ${signed.status}`);
+export async function transfer({ to, amount, note, key }: Order, pin: string): Promise<Receipt> {
+  // the PIN buys a token that approves exactly this transaction for 60 seconds (app spec §6.3)
+  const signed = await security("/transaction-tokens", {
+    method: "POST",
+    body: JSON.stringify({ pin, type: "TRANSFER", to_account: to, amount, idempotency_key: key }),
+  });
+  if (!signed.ok) throw await pinFailure(signed);
+  const { token } = (await signed.json()) as { token: string };
 
   const res = await fetch("/api/transfers", {
     method: "POST",
@@ -88,7 +124,7 @@ export async function transfer({ to, amount, note, key }: Order): Promise<Receip
       Authorization: `Bearer ${getToken()}`,
       "Content-Type": "application/json",
       "Idempotency-Key": key,
-      "X-Transaction-Token": (await signed.text()).trim(),
+      "X-Transaction-Token": token,
     },
     body: JSON.stringify({ to_account: to, amount, note }),
   });

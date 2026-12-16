@@ -88,7 +88,7 @@ jobs:
     runs-on: ubuntu-24.04
     strategy:
       matrix:
-        dockerfile: [services/account/Dockerfile, cmd/devtoken/Dockerfile]
+        dockerfile: [services/account/Dockerfile, services/security/Dockerfile, cmd/devtoken/Dockerfile]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: docker build -f ${{ matrix.dockerfile }} -t app:ci .
@@ -113,11 +113,10 @@ jobs:
             dockerfile: services/account/Dockerfile
             repository: minibank/account
             sources: services/account internal
-          # stand-in for the security service until it exists (ADR 0007)
-          - name: signer
-            dockerfile: cmd/devtoken/Dockerfile
+          - name: security
+            dockerfile: services/security/Dockerfile
             repository: minibank/security
-            sources: cmd/devtoken
+            sources: services/security internal
     permissions:
       contents: read
       id-token: write # AWS OIDC

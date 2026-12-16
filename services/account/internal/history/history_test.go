@@ -86,7 +86,7 @@ func TestStatement(t *testing.T) {
 		t.Fatalf("items = %d, want 3 (opening, out, in)", len(items))
 	}
 	in, out, opening := items[0], items[1], items[2]
-	if in.Direction != "in" || in.Amount != 30_000 || in.BalanceAfter != 9_930_000 || in.CounterpartyName != "TRAN T. B" || in.Note != "tra lai" {
+	if in.Direction != "in" || in.Amount != 30_000 || in.BalanceAfter != 9_930_000 || in.CounterpartyName != "TRAN THI BINH" || in.Note != "tra lai" {
 		t.Errorf("newest = %+v", in)
 	}
 	if out.Direction != "out" || out.Amount != -100_000 || out.BalanceAfter != 9_900_000 || out.CounterpartyNumber != e.b.Number {

@@ -11,8 +11,6 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
-
-	"github.com/ducnghiaaa/minibank/services/account/internal/accounts"
 )
 
 const (
@@ -42,7 +40,7 @@ type Item struct {
 	Direction          string    `json:"direction"`
 	Amount             int64     `json:"amount"` // signed: + money in, - money out
 	CounterpartyNumber string    `json:"counterparty_number"`
-	CounterpartyName   string    `json:"counterparty_name"` // masked for customers
+	CounterpartyName   string    `json:"counterparty_name"`
 	Category           string    `json:"category,omitempty"`
 	Note               string    `json:"note,omitempty"`
 	BalanceAfter       int64     `json:"balance_after"`
@@ -79,7 +77,7 @@ func (s Service) List(ctx context.Context, q Query) (Page, error) {
 
 	// fetch one extra row to know whether another page exists
 	rows, err := s.Pool.Query(ctx,
-		`SELECT p.id, t.id, t.type, p.amount, other.number, other.type, other.display_name,
+		`SELECT p.id, t.id, t.type, p.amount, other.number, other.display_name,
 		        coalesce(t.category, ''), coalesce(t.note, ''), p.balance_after, t.created_at
 		 FROM postings p
 		 JOIN transactions t ON t.id = p.transaction_id
@@ -104,8 +102,7 @@ func (s Service) List(ctx context.Context, q Query) (Page, error) {
 	for rows.Next() {
 		var it Item
 		var postingID int64
-		var otherType string
-		if err := rows.Scan(&postingID, &it.TransactionID, &it.Type, &it.Amount, &it.CounterpartyNumber, &otherType,
+		if err := rows.Scan(&postingID, &it.TransactionID, &it.Type, &it.Amount, &it.CounterpartyNumber,
 			&it.CounterpartyName, &it.Category, &it.Note, &it.BalanceAfter, &it.CreatedAt); err != nil {
 			return Page{}, err
 		}
@@ -116,10 +113,6 @@ func (s Service) List(ctx context.Context, q Query) (Page, error) {
 		it.Direction = "in"
 		if it.Amount < 0 {
 			it.Direction = "out"
-		}
-		// merchants and the bank are public names; other customers are masked
-		if otherType == "CUSTOMER" {
-			it.CounterpartyName = accounts.MaskName(it.CounterpartyName)
 		}
 		page.Items = append(page.Items, it)
 		lastID = postingID

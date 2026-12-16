@@ -116,8 +116,8 @@ của service khác **[claude]**. Ranh giới service được giữ thật mà 
 ### 4.2 Chuyển tiền
 
 - Theo số tài khoản người nhận. Trước khi xác nhận, frontend tra tên người nhận
-  (`GET /accounts/lookup?number=`) để khách kiểm tra — trả tên hiển thị đã che bớt
-  (VD `NGUYEN V. A`) **[claude]**.
+  (`GET /accounts/lookup?number=`) để khách kiểm tra — trả tên hiển thị đầy đủ
+  (VD `NGUYEN VAN AN`) **[user]** (2026-12-16, ADR 0009).
 - Số tiền: số nguyên VND, 1.000đ ≤ số tiền ≤ 50.000.000đ mỗi lần **[claude]**.
 - Hạn mức ngày: tổng tiền ra (chuyển + thanh toán) ≤ 100.000.000đ/ngày theo giờ Việt Nam
   (Asia/Ho_Chi_Minh) **[claude]**.
@@ -138,7 +138,7 @@ của service khác **[claude]**. Ranh giới service được giữ thật mà 
 
 - Danh sách giao dịch của tài khoản mình, mới nhất trước, phân trang bằng cursor.
 - Lọc theo khoảng thời gian, chiều (vào/ra), danh mục.
-- Mỗi dòng: thời gian, loại, đối tác (tên đã che), số tiền có dấu, ghi chú, số dư sau giao dịch.
+- Mỗi dòng: thời gian, loại, đối tác (tên đầy đủ), số tiền có dấu, ghi chú, số dư sau giao dịch.
 
 ### 4.5 Thông báo
 

@@ -27,7 +27,51 @@ services:
       postgres:
         condition: service_healthy
 
-  # fake Cognito + fake security service (see cmd/devtoken)
+  # each service has its own database; postgres only makes the first one (safe to re-run)
+  security-db:
+    image: postgres:16
+    environment:
+      PGPASSWORD: local-only
+    entrypoint: ["sh", "-c"]
+    command:
+      - psql -h postgres -U minibank -d account -tAc "SELECT 1 FROM pg_database WHERE datname='security'" | grep -q 1 || psql -h postgres -U minibank -d account -c "CREATE DATABASE security"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  security-migrate:
+    build:
+      context: .
+      dockerfile: services/security/Dockerfile
+    command: ["migrate"]
+    environment:
+      DATABASE_URL: postgres://minibank:local-only@postgres:5432/security?sslmode=disable
+    depends_on:
+      security-db:
+        condition: service_completed_successfully
+
+  # PINs and transaction tokens. SOFT_KMS: in-memory keys instead of KMS, so PINs set before a
+  # restart stop matching (drop the `security` database to start over).
+  security:
+    build:
+      context: .
+      dockerfile: services/security/Dockerfile
+    environment:
+      PORT: "8081"
+      DATABASE_URL: postgres://minibank:local-only@postgres:5432/security?sslmode=disable
+      SOFT_KMS: "true"
+      TXN_ISSUER: http://localhost:8081
+      AUTH_ISSUER: http://localhost:9000
+      AUTH_JWKS_URL: http://devtoken:9000/.well-known/jwks.json
+    ports:
+      - "8081:8081"
+    depends_on:
+      security-migrate:
+        condition: service_completed_successfully
+      devtoken:
+        condition: service_started
+
+  # fake Cognito (see cmd/devtoken)
   devtoken:
     build:
       context: .
@@ -46,14 +90,16 @@ services:
       DATABASE_URL: postgres://minibank:local-only@postgres:5432/account?sslmode=disable
       AUTH_ISSUER: http://localhost:9000
       AUTH_JWKS_URL: http://devtoken:9000/.well-known/jwks.json
-      TXN_ISSUER: http://localhost:9000/security
-      TXN_JWKS_URL: http://devtoken:9000/security/.well-known/jwks.json
+      TXN_ISSUER: http://localhost:8081
+      TXN_JWKS_URL: http://security:8081/.well-known/jwks.json
     ports:
       - "8080:8080"
     depends_on:
       account-migrate:
         condition: service_completed_successfully
       devtoken:
+        condition: service_started
+      security:
         condition: service_started
 
 volumes:

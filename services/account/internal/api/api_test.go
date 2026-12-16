@@ -26,7 +26,7 @@ type fakeAccounts struct {
 }
 
 func (f *fakeAccounts) Lookup(_ context.Context, number string) (accounts.Recipient, error) {
-	return accounts.Recipient{Number: number, MaskedName: "NGUYEN V. A"}, f.lookupErr
+	return accounts.Recipient{Number: number, Name: "NGUYEN VAN AN"}, f.lookupErr
 }
 
 type fakeHistory struct {
@@ -180,7 +180,7 @@ func TestTransfersErrorCodes(t *testing.T) {
 
 func TestLookup(t *testing.T) {
 	h := router(nil, &fakeAccounts{})
-	if rec := do(h, "/accounts/lookup?number=7020113549", "ok"); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "NGUYEN V. A") {
+	if rec := do(h, "/accounts/lookup?number=7020113549", "ok"); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "NGUYEN VAN AN") {
 		t.Errorf("valid: %d %s", rec.Code, rec.Body)
 	}
 	for _, n := range []string{"", "123", "7020113548", "abcdefghij"} {
