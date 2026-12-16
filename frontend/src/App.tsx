@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { getAccount, getTransactions, getTransactionsSince } from "./api";
+import { getAccount, getPinSet, getTransactions, getTransactionsSince } from "./api";
 import { finishSignIn, getToken, signOut } from "./auth";
 import { Failed, Loading, Logo } from "./components";
 import { initials } from "./format";
@@ -19,11 +19,13 @@ async function loadOverview(): Promise<OverviewData> {
   // first: this call opens the account for a new customer
   const account = await getAccount();
   const now = new Date();
-  const [recent, month] = await Promise.all([
+  const [recent, month, pinSet] = await Promise.all([
     getTransactions({ limit: "5" }),
     getTransactionsSince(new Date(now.getFullYear(), now.getMonth(), 1)),
+    // the security service being down must not take the balance with it
+    getPinSet().catch(() => undefined),
   ]);
-  return { account, recent: recent.items, month };
+  return { account, recent: recent.items, month, pinSet };
 }
 
 export function App() {

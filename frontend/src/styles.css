@@ -135,6 +135,8 @@ a.person { color: inherit; }
 .field input { width: 100%; border: 0; outline: 0; font: inherit; font-size: 15px; font-weight: 600; color: var(--ink); background: none; }
 .field input.big { font-size: 28px; font-weight: 800; }
 .hint { font-size: 13px; font-weight: 700; color: var(--violet); margin-top: 8px; display: flex; gap: 6px; align-items: center; }
+.field input.pin { font-size: 24px; letter-spacing: 0.5em; }
+.notice { display: block; margin-bottom: 16px; padding: 12px 16px; border-radius: 14px; background: var(--soft); font-size: 13px; }
 .hint.bad { color: #c2442a; font-weight: 600; }
 .quick { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .quick button { border-radius: 99px; background: var(--soft); color: var(--violet); font-size: 12px; font-weight: 700; padding: 7px 16px; }

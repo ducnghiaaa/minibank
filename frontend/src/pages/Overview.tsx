@@ -4,10 +4,10 @@ import { Network, TxList } from "../components";
 import { accountNumber, greeting, firstName, initials, money, recentRecipients, signed } from "../format";
 import { Icon } from "../icons";
 
-export type OverviewData = { account: Account; recent: Item[]; month: Item[] };
+export type OverviewData = { account: Account; recent: Item[]; month: Item[]; pinSet?: boolean };
 
 export function Overview({ data }: { data: OverviewData }) {
-  const { account, recent, month } = data;
+  const { account, recent, month, pinSet } = data;
   const sum = (dir: Item["direction"]) => month.filter((i) => i.direction === dir).reduce((s, i) => s + i.amount, 0);
   const recipients = recentRecipients(month);
 
@@ -19,6 +19,11 @@ export function Overview({ data }: { data: OverviewData }) {
         </h1>
         <p className="muted">{new Date().toLocaleDateString("vi-VN", { weekday: "long", day: "numeric", month: "long" })}</p>
       </header>
+      {pinSet === false && (
+        <a className="notice" href="#/transfer">
+          Bạn chưa đặt PIN giao dịch. <b>Đặt PIN</b> để chuyển tiền.
+        </a>
+      )}
       <div className="grid">
         <BalanceCard account={account} />
         <section className="card">
