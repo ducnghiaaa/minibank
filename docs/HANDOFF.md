@@ -13,7 +13,7 @@ _Last updated: 2026-12-16_
 | Part 0 — accounts, state, org, CI login | **Done** |
 | Persistent — `ci-oidc`, `dns`, `network`, `registry`, `messaging` | **Done** |
 | Persistent — `identity` (Cognito) | **Done** (PR infra #6) — lab done by hand, then Terraform |
-| Persistent — `data` (Aurora) | **Done** (PR infra #7) — KMS/Secrets for `security` not yet |
+| Persistent — `data` (Aurora) | **Done** (PR infra #7); two KMS keys for `security` (infra #20) |
 | Ephemeral — `nat` | **Done** (PR infra #10, ADR 0002) — applied once by hand, route `active`, destroyed |
 | Ephemeral — `eks` | **Done** (PR infra #11, ADR 0003) |
 | `account` on EKS | **Done 2026-12-10** — real Cognito token → pod → Pod Identity → Aurora (IAM auth): account opened with 10,000,000 gift. Persistent `iam` stack (PR infra #12), manifests (gitops PR #1) |
@@ -23,16 +23,16 @@ _Last updated: 2026-12-16_
 | App — `account` | **Done** PR 1–6: skeleton, ledger, opening, transfers, lookup + history, AWS-ready (IAM DB auth, Aurora wake-up, userInfo) |
 | Auto-down | **Done 2026-12-13** (infra PR #17) — GitHub cron 01:00 + EventBridge Scheduler → CodeBuild 02:00; CodeBuild tested once. ADR 0006 |
 | App — `frontend` | Sign-in, overview, history, transfer (PRs #13–#15). Published to S3 by CI (`site` job) behind <https://bank.andrewnguyen.cloud> |
-| Stand-in signer | **Done 2026-12-15** — `cmd/devtoken` with `TXN_ONLY` instead of `security`; checks the Cognito token, signs only for that customer; no PIN. ADR 0007, 0008 |
-| Front door (ADR 0008) | **Up and checked from outside 2026-12-15** — CloudFront + S3 + ALB; `edge` stack (infra #18), add-ons + Ingress (gitops #4), cluster side (infra #19). From the Internet: `/api/healthz` 200, `/api/accounts/me` and `/signer/txn-token` 401 without token, the ALB does not answer when called directly, targets healthy. **Not yet done: sign up, log in and transfer in the browser** |
+| Stand-in signer | **Replaced 2026-12-16** by `security` (ADR 0007 → 0009); removed from gitops and CI. `cmd/devtoken` stays as the local fake login |
+| Front door (ADR 0008) | **Done 2026-12-16** — CloudFront + S3 + ALB (infra #18, #19, gitops #4). The public path `/signer/*` now reaches `security` |
 | Phase 1 report | `docs/thesis/tien-do-dot-1.md` + `so-do-dot-1.png` (for the lecturer, 2026-12-14) |
-| App — `security` | **Code done 2026-12-16, not merged.** Service, CI matrix (replaces `signer`), compose with `SOFT_KMS`, web PIN screens, gitops manifests, ADR 0009. Tested locally in a browser (desktop + mobile): set PIN, wrong PIN, lock, double click, lost answer + retry. **Not tested on the cluster / real KMS** |
-| App — recipient name | Full name is now shown (no masking) — user decision 2026-12-15; uncommitted. Risk to write in ADR 0009: a logged-in user can look names up by account number, no rate limit yet |
+| App — `security` | **Live on EKS 2026-12-16** (minibank #17, infra #20, gitops #5): KMS pepper + ES256 signing, PIN screens, six ArgoCD apps Synced/Healthy, **user tested on the public site: OK**. Database + user `security` created on Aurora (once per cluster). Left: change/forgot PIN, key and pepper rotation |
+| App — recipient name | Full name shown (user decision 2026-12-15, ADR 0009); no rate limit yet |
 | App — merchant payments, `notification` | Not started |
 
-**Running cost:** nothing billed per hour (checked after the `down` workflow, 2026-12-10 15:00).
+**Running cost:** nothing billed per hour after `down` (started 2026-12-16 evening; verify it finished).
 `up` / `down`: `gh workflow run up|down` in `minibank-infra`. Auto-down at 01:00 and 02:00 if you forget.
-Always-on: hosted zone ~$0.50/month, Aurora storage + its RDS-managed secret (~$1.5/month,
+Always-on: 2 KMS keys ~$2/month, hosted zone ~$0.50/month, Aurora storage + its RDS-managed secret (~$1.5/month,
 compute sleeps at 0 ACU), ECR, SNS/SQS and Cognito within free tiers.
 
 ## Prototype (preview of everything)
@@ -186,26 +186,34 @@ Libraries: pgx v5.12.0, goose v3.29.0, golang-jwt v5.3.1, keyfunc v3.9.1, AWS SD
   so persistent never references ephemeral security groups. SGs are stateful; NACLs are not.
 - 2026-12-15: Go DB tests **skip silently** when `TEST_DATABASE_URL` is unset, so `go test` printed `ok` while my history test had a wrong name. Start Postgres (`docker compose -p minibank up -d postgres`, Docker Desktop must be running) and export `TEST_DATABASE_URL=postgres://minibank:local-only@localhost:5432/account?sslmode=disable`.
 - 2026-12-15: a KMS ECDSA signature is DER with variable length; a JWT needs fixed 64 bytes R‖S. Covered by a test with short R.
+- 2026-12-16: **GitHub `schedule` is very late here**: the 01:00 `down` ran at 14:25, 20:45 and 15:23 local.
+  Trust only the EventBridge 02:00 job (ADR 0006 to revisit).
+- 2026-12-16: **`up` does not wait for `security`**, and `account` can start before it, so its first
+  JWKS fetch fails. Make one test transfer after `up`; if it is refused:
+  `kubectl -n minibank rollout restart deploy/account`.
+- 2026-12-16: `password authentication failed` with IAM DB auth can mean the role does not exist;
+  the Aurora log (`aws rds download-db-log-file-portion`) has the `DETAIL` line.
+- 2026-12-16: a PR branched on top of a squash-merged PR conflicts; `git rebase --onto origin/main <old-commit>`.
 
 ## Next steps
 
-1. `aws sso login`, put the two KMS key ARNs into `minibank-gitops/services/security/overlays/dev/configmap.yaml`
-   (`REPLACE_WITH_*`).
-2. Merge, in this order, **with the cluster down**: infra PR (KMS/role/Pod Identity) → gitops PR → app PR.
-   The app merge publishes the web at once and CI bumps the `security` tag (`pending` until then).
-3. `up`, then once: run `services/security/db-bootstrap.sql` (gitops) as `minibank_admin`; restart the
-   `security-migrate` sync if it failed. Then browser test: sign up two customers, set PIN, transfer.
-4. **Demo 2026-12-17.** If `security` does not work on the cluster: revert **both** the gitops PR and the
-   app PR (the web must go back too), then `up` again. Record a backup video.
-5. After the demo: change / forgot PIN, key and pepper rotation, `notification`, observability, baseline.
-6. Open: SCP guardrail layer 6; GitOps Bridge for hand-typed ARNs and ids.
+0. **Before the demo:** `gh workflow disable down -R ducnghiaaa/minibank-infra` (GitHub cron runs 13–20 h
+   late and could delete the cluster mid-demo). After the demo: `gh workflow enable down …`, then run `down`.
+   The 02:00 CodeBuild safety net stays on.
+1. **Lecturer demo 2026-12-17.** `up` 30–40 min early (~18 min), then one test transfer (see lessons),
+   record a backup video, `down` after. The `security` database and PINs survive `down`.
+2. After the demo, fix the start order (`up.sh` waits for `security`; `account` retries the JWKS).
+3. Change / forgot PIN, then key and pepper rotation (app spec §6.2, §6.4).
+4. Rate limit on recipient lookup (full names are shown).
+5. `notification` → observability (Grafana Cloud) → baseline numbers.
+6. Open: SCP guardrail layer 6; GitOps Bridge for hand-typed ARNs and ids; DB bootstrap as a Job.
 
 ## Roadmap — left for phase 1 (~end of 12/2026)
 
 **Persistent infra:** KMS keys, `edge`, `iam`, CI roles done.
 **Ephemeral infra:** `argocd-bootstrap` done; Karpenter and Envoy Gateway left (ADR 0008 postponed Envoy).
 **GitOps:** ALB controller, external-dns, Ingress done; DB bootstrap Job, External Secrets left.
-**App:** `security` in progress · merchant payments · `notification`. Web publish in CI done.
+**App:** merchant payments · `notification` · PIN change/reset. Web publish in CI done.
 **Infra CI / lifecycle:** tflint, trivy, Infracost, apply on merge, drift, Cost Anomaly Detection.
 **Observability:** Grafana Cloud + 4 alerts.
 
