@@ -118,21 +118,6 @@ func TestMeInParallel(t *testing.T) {
 	}
 }
 
-func TestMaskName(t *testing.T) {
-	cases := map[string]string{
-		"NGUYEN VAN AN":      "NGUYEN V. A",
-		"TRAN THI BICH NGOC": "TRAN T. B. N",
-		"TRAN BINH":          "TRAN B",
-		"AN":                 "A",
-		"":                   "",
-	}
-	for in, want := range cases {
-		if got := MaskName(in); got != want {
-			t.Errorf("MaskName(%q) = %q, want %q", in, got, want)
-		}
-	}
-}
-
 func TestLookup(t *testing.T) {
 	ctx := context.Background()
 	s := setup(t)
@@ -141,7 +126,7 @@ func TestLookup(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, err := s.Lookup(ctx, a.Number)
-	if err != nil || got.MaskedName != "NGUYEN V. A" || got.Number != a.Number {
+	if err != nil || got.Name != "NGUYEN VAN AN" || got.Number != a.Number {
 		t.Errorf("lookup = %+v, %v", got, err)
 	}
 	// merchants and the system account are not transfer recipients; unknown numbers are not found

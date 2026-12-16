@@ -14,6 +14,7 @@ import (
 	"github.com/MicahParks/keyfunc/v3"
 
 	"github.com/ducnghiaaa/minibank/internal/platform/auth"
+	platformdb "github.com/ducnghiaaa/minibank/internal/platform/db"
 	"github.com/ducnghiaaa/minibank/internal/platform/httpserver"
 	"github.com/ducnghiaaa/minibank/internal/platform/logging"
 	"github.com/ducnghiaaa/minibank/services/account/internal/accounts"
@@ -31,7 +32,7 @@ func main() {
 	defer stop()
 
 	// local: password in DATABASE_URL; AWS: DB_IAM_AUTH=true, no password anywhere
-	pool, err := db.Open(ctx, log, db.Config{
+	pool, err := platformdb.Open(ctx, log, platformdb.Config{
 		URL:         mustEnv(log, "DATABASE_URL"),
 		IAMAuth:     os.Getenv("DB_IAM_AUTH") == "true",
 		Region:      getenv("AWS_REGION", "ap-southeast-1"),
